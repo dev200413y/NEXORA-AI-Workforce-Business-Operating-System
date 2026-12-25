@@ -1,0 +1,35 @@
+"""Registry of all registered NEXORA adapters."""
+
+from __future__ import annotations
+
+from app.adapters.base import AdapterHealth, ConnectorAdapter
+from app.adapters.external import (
+    GmailAdapter,
+    GoogleCalendarAdapter,
+    TelephonyAdapter,
+    WhatsAppAdapter,
+)
+from app.adapters.sarvam import (
+    SarvamDocumentAIAdapter,
+    SarvamLLMAdapter,
+    SarvamSTTAdapter,
+    SarvamTTSAdapter,
+)
+from app.core.config import Settings
+
+
+def build_adapters(settings: Settings) -> list[ConnectorAdapter]:
+    return [
+        SarvamLLMAdapter(settings),
+        SarvamSTTAdapter(settings),
+        SarvamTTSAdapter(settings),
+        SarvamDocumentAIAdapter(settings),
+        GmailAdapter(settings),
+        GoogleCalendarAdapter(settings),
+        TelephonyAdapter(settings),
+        WhatsAppAdapter(settings),
+    ]
+
+
+def collect_integration_health(settings: Settings) -> list[AdapterHealth]:
+    return [adapter.health_check() for adapter in build_adapters(settings)]

@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Complete Light Theme */
+  --nx-canvas: 248 250 252;        /* #F8FAFC */
+  --nx-surface: 255 255 255;       /* #FFFFFF */
+  --nx-surface-muted: 241 245 249; /* #F1F5F9 */
+  --nx-border: 226 232 240;        /* #E2E8F0 */
+  --nx-ink: 15 23 42;              /* #0F172A */
+  --nx-ink-muted: 71 85 105;       /* #475569 */
+  --nx-accent: 2 132 199;          /* #0284C7 restrained blue */
+  --nx-teal: 13 148 136;           /* #0D9488 restrained teal */
+}
+
+.dark {
+  /* Default Deep Navy / Charcoal Theme */
+  --nx-canvas: 11 17 32;           /* #0B1120 */
+  --nx-surface: 15 23 42;          /* #0F172A */
+  --nx-surface-muted: 23 33 54;    /* #172136 */
+  --nx-border: 36 49 74;           /* #24314A */
+  --nx-ink: 241 245 249;           /* #F1F5F9 */
+  --nx-ink-muted: 148 163 184;     /* #94A3B8 */
+  --nx-accent: 14 165 233;         /* #0EA5E9 restrained blue */
+  --nx-teal: 20 184 166;           /* #14B8A6 restrained teal */
+}
+
+html,
+body {
+  background-color: rgb(var(--nx-canvas));
+  color: rgb(var(--nx-ink));
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+* {
+  border-color: rgb(var(--nx-border));
+}
