@@ -1,13 +1,15 @@
-"""Tenant-scoped CRM & Sales endpoints."""
+"""Tenant-scoped CRM, Sales & Support ticket endpoints."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import TenantContext, get_tenant_context
-from app.models.business import Activity, Lead
+from app.core.errors import NexoraError
+from app.models.business import Activity, Lead, SupportTicket
 from app.repositories.workspace_repo import WorkspaceRepository
 from app.schemas.api import (
     ActivityOut,
@@ -15,7 +17,9 @@ from app.schemas.api import (
     LeadCreate,
     LeadOut,
     PaginatedOut,
+    TicketCreate,
     TicketOut,
+    TicketUpdate,
 )
 
 router = APIRouter(prefix="/crm", tags=["crm"])
@@ -114,6 +118,67 @@ def list_tickets(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post("/tickets", response_model=TicketOut, status_code=201)
+def create_ticket(
+    payload: TicketCreate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> TicketOut:
+    repo = WorkspaceRepository(db, ctx.workspace.id)
+    ticket = SupportTicket(
+        workspace_id=ctx.workspace.id,
+        subject=payload.subject.strip(),
+        description=payload.description.strip() if payload.description else None,
+        status="open",
+        priority=payload.priority,
+        channel=payload.channel.strip(),
+        is_demo=ctx.workspace.is_demo,
+    )
+    db.add(ticket)
+    db.flush()
+    repo.record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="ticket.created",
+        entity_type="support_ticket",
+        entity_id=ticket.id,
+        metadata={"priority": ticket.priority, "channel": ticket.channel},
+    )
+    db.commit()
+    db.refresh(ticket)
+    return TicketOut.model_validate(ticket)
+
+
+@router.patch("/tickets/{ticket_id}", response_model=TicketOut)
+def update_ticket(
+    ticket_id: str,
+    payload: TicketUpdate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> TicketOut:
+    repo = WorkspaceRepository(db, ctx.workspace.id)
+    ticket = db.scalar(
+        select(SupportTicket).where(
+            SupportTicket.id == ticket_id,
+            SupportTicket.workspace_id == ctx.workspace.id,
+        )
+    )
+    if not ticket:
+        raise NexoraError("Ticket not found.", status_code=404, code="not_found")
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(ticket, field, value)
+    repo.record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="ticket.updated",
+        entity_type="support_ticket",
+        entity_id=ticket.id,
+        metadata={"fields": list(changes.keys())},
+    )
+    db.commit()
+    db.refresh(ticket)
+    return TicketOut.model_validate(ticket)
 
 
 @router.get("/activities", response_model=PaginatedOut[ActivityOut])

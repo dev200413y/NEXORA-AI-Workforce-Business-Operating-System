@@ -136,6 +136,18 @@ class LeadOut(ORMModel):
     created_at: datetime
 
 
+class TicketCreate(BaseModel):
+    subject: str = Field(min_length=3, max_length=220)
+    description: str | None = Field(default=None, max_length=1500)
+    priority: Literal["low", "medium", "high", "urgent"] = "medium"
+    channel: str = Field(default="web", max_length=40)
+
+
+class TicketUpdate(BaseModel):
+    status: Literal["open", "in_progress", "escalated", "resolved", "closed"] | None = None
+    priority: Literal["low", "medium", "high", "urgent"] | None = None
+
+
 class TicketOut(ORMModel):
     id: str
     subject: str
@@ -240,3 +252,56 @@ class PaginatedOut[T](BaseModel):
     total: int
     limit: int
     offset: int
+
+
+# --- Phase 2-3 Agent Chat & Runs ---
+class AgentChatRequest(BaseModel):
+    prompt: str = Field(min_length=2, max_length=2000)
+    conversation_id: str | None = Field(default=None, max_length=64)
+    context_scope: Literal["all", "inventory", "crm", "support"] = "all"
+
+
+class ConversationOut(ORMModel):
+    id: str
+    title: str
+    context_scope: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class MessageOut(ORMModel):
+    id: str
+    conversation_id: str
+    role: str
+    content: str
+    run_id: str | None
+    metadata_json: dict[str, Any]
+    created_at: datetime
+
+
+class ConversationDetailOut(BaseModel):
+    conversation: ConversationOut
+    messages: list[MessageOut]
+
+
+class AgentRunOut(ORMModel):
+    id: str
+    conversation_id: str | None
+    provider_mode: str
+    model_id: str
+    prompt: str
+    context_scope: str
+    intent: str
+    plan_json: list[dict[str, Any]]
+    tool_results_json: list[dict[str, Any]]
+    response_text: str
+    status: str
+    error_message: str | None
+    created_at: datetime
+    completed_at: datetime | None
+
+
+class AgentChatResponse(BaseModel):
+    conversation: ConversationOut
+    run: AgentRunOut
+    message: MessageOut

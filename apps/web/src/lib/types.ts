@@ -162,3 +162,67 @@ export interface OverviewSummary {
   recent_ledger: LedgerEntry[];
   integrations: IntegrationHealth[];
 }
+
+export interface ToolResult {
+  tool_name: string;
+  agent_name: string;
+  permission_tier: number;
+  status: string;
+  summary: string;
+  data: Record<string, unknown>;
+  verification_ref: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  context_scope: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant" | "system" | string;
+  content: string;
+  run_id: string | null;
+  metadata_json: {
+    provider_mode?: string;
+    model_id?: string;
+    status?: string;
+    tool_count?: number;
+    tool_results?: ToolResult[];
+    error_message?: string | null;
+    context_scope?: string;
+  };
+  created_at: string;
+}
+
+export interface ConversationDetail {
+  conversation: Conversation;
+  messages: ChatMessage[];
+}
+
+export interface AgentRun {
+  id: string;
+  conversation_id: string | null;
+  provider_mode: string;
+  model_id: string;
+  prompt: string;
+  context_scope: string;
+  intent: string;
+  plan_json: Array<{ name: string; args: Record<string, unknown>; reason: string }>;
+  tool_results_json: ToolResult[];
+  response_text: string;
+  status: string;
+  error_message: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface AgentChatResponse {
+  conversation: Conversation;
+  run: AgentRun;
+  message: ChatMessage;
+}

@@ -57,16 +57,16 @@ flowchart TD
 | Phase | Scope | Status |
 | :--- | :--- | :--- |
 | **Phase 1** | App skeleton, Alembic migrations, JWT auth, 2 isolated demo workspaces, tenant-scoped APIs, Approval Inbox, Integration Health, dark/light Next.js shell with all 14 routes, full docs | **Completed & Verified** |
-| **Phase 2** | Central `Ask NEXORA` chat workflow, context selector, expanded tenant-aware CRUD | Planned |
-| **Phase 3** | Live Sarvam Token Factory V2 adapter, LangGraph orchestrator, typed tool registry, first vertical slice (stock lookup → grounded answer → CRM activity → ledger) | Planned |
+| **Phase 2** | Central `Ask NEXORA` chat workflow, persisted conversations/messages, context scope selector, support ticket create/resolve CRUD | **Completed & Verified** |
+| **Phase 3** | Live Sarvam Token Factory V2 adapter (`POST /v2/chat/completions`), LangGraph orchestrator, typed Tool Registry, prompt-injection sanitization, first vertical slice (product lookup → CRM activity → Tier 3 approval gate → verified ledger) | **Completed & Verified** *(deterministic fallback when `SARVAM_API_KEY` is unset)* |
 | **Phase 4** | Support ticket triage, Universal Creator Studio content packs, approval execution pipeline | Planned |
 | **Phase 5** | Sarvam Saaras v4 STT, Bulbul v4-flash TTS, telephony adapter interface, Daily Business Pulse (Redis + Celery) | Planned |
 | **Phase 6** | Full E2E hardening, security audit, deployment setup, demo walkthrough | Planned |
 
 ### Implemented Screens (`apps/web`)
 
-- **Live API-backed:** `/login` (Sign in, Register, Demo Workspace entry), `/overview`, `/inventory` (search, low-stock filter, add SKU, quick stock adjust), `/crm` (leads + create, customers, activities), `/support` (tickets), `/approvals` (approve/reject + RBAC handling), `/integrations` (real adapter health & model IDs), `/settings`.
-- **Honest planned-phase shells:** `/ask`, `/workforce`, `/inbox`, `/voice`, `/creator`, `/finance`, `/automations`.
+- **Live API-backed:** `/login` (Sign in, Register, Demo Workspace entry), `/overview`, `/ask` (LangGraph orchestrator + conversations + verified tool execution trace), `/inventory` (search, low-stock filter, add SKU, quick stock adjust), `/crm` (leads + create, customers, activities), `/support` (tickets create + mark resolved), `/approvals` (approve/reject + RBAC handling), `/integrations` (real adapter health & model IDs), `/settings`.
+- **Honest planned-phase shells:** `/workforce`, `/inbox`, `/voice`, `/creator`, `/finance`, `/automations`.
 
 ---
 

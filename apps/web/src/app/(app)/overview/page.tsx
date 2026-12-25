@@ -77,7 +77,7 @@ export default function OverviewPage() {
           href="/ask"
           className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90"
         >
-          Ask NEXORA (Phase 2–3)
+          Ask NEXORA
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
