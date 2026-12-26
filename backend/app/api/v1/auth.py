@@ -219,6 +219,16 @@ def logout(response: Response) -> dict[str, bool]:
     return {"ok": True}
 
 
+@router.get("/providers")
+def auth_providers() -> dict[str, bool]:
+    """Honestly report which sign-in methods are live in this environment."""
+    settings = get_settings()
+    return {
+        "google_oauth_configured": settings.google_oauth_configured,
+        "demo_login_enabled": settings.enable_demo_login,
+    }
+
+
 @router.get("/me", response_model=MeOut)
 def me(
     ctx: TenantContext = Depends(get_tenant_context),

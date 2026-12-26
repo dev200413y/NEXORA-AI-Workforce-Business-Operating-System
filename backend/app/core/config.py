@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     sarvam_doc_model: str = "sarvam-vision-v1"
 
     # Optional third-party integrations
+    samvaad_webhook_secret: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/v1/integrations/google/callback"

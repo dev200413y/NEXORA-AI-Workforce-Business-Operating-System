@@ -45,9 +45,27 @@ export interface Product {
   reorder_level: number;
   unit: string;
   supplier_name: string | null;
+  mfg_date: string | null;
+  expiry_date: string | null;
+  batch_no: string | null;
   is_demo: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProductScanOut {
+  model: string;
+  name: string | null;
+  brand: string | null;
+  category: string | null;
+  mrp_inr: number | null;
+  unit: string | null;
+  mfg_date: string | null;
+  expiry_date: string | null;
+  batch_no: string | null;
+  confidence_note: string;
+  requires_human_review: boolean;
+  latency_ms: number;
 }
 
 export interface Customer {
@@ -225,4 +243,195 @@ export interface AgentChatResponse {
   conversation: Conversation;
   run: AgentRun;
   message: ChatMessage;
+}
+
+export interface TicketDraftReply {
+  ticket_id: string;
+  draft_reply: string;
+  suggested_priority: string;
+  provider_mode: string;
+  model_id: string;
+  queued_approval_id: string | null;
+}
+
+export interface BrandProfile {
+  id: string;
+  name: string;
+  audience: string;
+  tone: string;
+  terminology: string;
+  prohibited_claims: string;
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface ContentPack {
+  id: string;
+  brand_profile_id: string | null;
+  topic: string;
+  objective: string;
+  language: string;
+  provider_mode: string;
+  model_id: string;
+  variants_json: {
+    linkedin_post?: string;
+    instagram_caption?: string;
+    video_script?: string;
+    blog_outline?: string;
+    creative_brief?: string;
+  };
+  status: string;
+  approval_id: string | null;
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface VoiceTranscribeOut {
+  transcript: string;
+  language_code: string;
+  model: string;
+  mode: string;
+}
+
+export interface VoiceSynthesizeOut {
+  audio_base64: string;
+  mime_type: string;
+  language_code: string;
+  speaker: string;
+  model: string;
+}
+
+export interface VoiceAskOut {
+  transcript: string;
+  detected_language: string;
+  conversation_id: string;
+  run_id: string;
+  provider_mode: string;
+  status: string;
+  reply_text: string;
+  tool_results: ToolResult[];
+  audio_base64: string | null;
+  mime_type: string | null;
+  tts_error: string | null;
+}
+
+export interface VoiceInteraction {
+  id: string;
+  direction: string;
+  language_code: string;
+  transcript: string;
+  reply_text: string;
+  stt_model: string;
+  tts_model: string | null;
+  agent_run_id: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface DailyBriefing {
+  workspace_name: string;
+  generated_at: string;
+  headline: string;
+  summary_text: string;
+  highlights: string[];
+  missing_data_notes: string[];
+  counts: OverviewSummary["counts"];
+  provider_mode: string;
+}
+
+export interface InvoiceItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unit_price_inr: number;
+  line_total_inr: number;
+}
+
+export interface Invoice {
+  id: string;
+  invoice_number: string;
+  customer_name: string;
+  due_date: string | null;
+  subtotal_inr: number;
+  tax_rate_pct: number;
+  tax_inr: number;
+  total_inr: number;
+  status: string;
+  source: string;
+  notes: string | null;
+  is_demo: boolean;
+  items: InvoiceItem[];
+  created_at: string;
+}
+
+export interface InvoiceParseOut {
+  job_id: string;
+  status: string;
+  model: string;
+  extracted: Record<string, unknown>;
+  requires_human_review: boolean;
+  note: string;
+}
+
+export interface ActionTask {
+  id: string;
+  title: string;
+  task_type: "task" | "follow_up" | "reminder" | "gmail_draft" | string;
+  due_label: string;
+  priority: "low" | "medium" | "high" | string;
+  status: "pending" | "awaiting_approval" | "done" | "snoozed" | string;
+  contact_hint: string | null;
+  email_to: string | null;
+  email_subject: string | null;
+  email_body: string | null;
+  source: string;
+  language_code: string;
+  provider_mode: string;
+  model_id: string;
+  latency_ms: number;
+  approval_id: string | null;
+  raw_prompt: string;
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface StudioReceiptStep {
+  step: string;
+  status: string;
+  detail: string;
+}
+
+export interface StudioCaptureResponse {
+  task: ActionTask;
+  confirmation: string;
+  provider_mode: string;
+  model_id: string;
+  latency_ms: number;
+  receipt: StudioReceiptStep[];
+  audio_base64: string | null;
+  mime_type: string | null;
+  gmail_connected: boolean;
+}
+
+export interface StudioExtractResponse {
+  transcript: string;
+  detected_language: string;
+  provider_mode: string;
+  model_id: string;
+  latency_ms: number;
+  is_action?: boolean;
+  is_update?: boolean;
+  should_prompt_login?: boolean;
+  needs_photo?: boolean;
+  title: string;
+  task_type: "task" | "follow_up" | "reminder" | "gmail_draft";
+  due_label: string;
+  priority: "low" | "medium" | "high";
+  contact_hint: string | null;
+  email_to: string | null;
+  email_subject: string | null;
+  email_body: string | null;
+  spoken_confirmation: string;
+  audio_base64: string | null;
+  mime_type: string | null;
 }

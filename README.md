@@ -59,14 +59,14 @@ flowchart TD
 | **Phase 1** | App skeleton, Alembic migrations, JWT auth, 2 isolated demo workspaces, tenant-scoped APIs, Approval Inbox, Integration Health, dark/light Next.js shell with all 14 routes, full docs | **Completed & Verified** |
 | **Phase 2** | Central `Ask NEXORA` chat workflow, persisted conversations/messages, context scope selector, support ticket create/resolve CRUD | **Completed & Verified** |
 | **Phase 3** | Live Sarvam Token Factory V2 adapter (`POST /v2/chat/completions`), LangGraph orchestrator, typed Tool Registry, prompt-injection sanitization, first vertical slice (product lookup → CRM activity → Tier 3 approval gate → verified ledger) | **Completed & Verified** *(deterministic fallback when `SARVAM_API_KEY` is unset)* |
-| **Phase 4** | Support ticket triage, Universal Creator Studio content packs, approval execution pipeline | Planned |
-| **Phase 5** | Sarvam Saaras v4 STT, Bulbul v4-flash TTS, telephony adapter interface, Daily Business Pulse (Redis + Celery) | Planned |
-| **Phase 6** | Full E2E hardening, security audit, deployment setup, demo walkthrough | Planned |
+| **Phase 4** | Support ticket AI reply drafting (Sarvam V2) + Tier 3 approval queue, Universal Creator Studio (Brand Voice Profiles + 5-channel content packs + approval queue) | **Completed & Verified** |
+| **Phase 5** | Multilingual Voice-First (`Saaras v4` STT + `Bulbul v4-flash` TTS + full `/api/v1/voice/ask` loop), mic input & spoken replies in `Ask NEXORA`, evidence-backed Daily Business Pulse | **Completed & Verified** *(Redis + Celery scheduled jobs optional via `docker-compose.yml`)* |
+| **Phase 6** | Finance & Billing (`invoices` + server-verified GST arithmetic + Sarvam Document AI `sarvam-vision-v1` extractor + Tier 3 reminder queue) | **Completed & Verified** *(deployment & demo video pending)* |
 
 ### Implemented Screens (`apps/web`)
 
-- **Live API-backed:** `/login` (Sign in, Register, Demo Workspace entry), `/overview`, `/ask` (LangGraph orchestrator + conversations + verified tool execution trace), `/inventory` (search, low-stock filter, add SKU, quick stock adjust), `/crm` (leads + create, customers, activities), `/support` (tickets create + mark resolved), `/approvals` (approve/reject + RBAC handling), `/integrations` (real adapter health & model IDs), `/settings`.
-- **Honest planned-phase shells:** `/workforce`, `/inbox`, `/voice`, `/creator`, `/finance`, `/automations`.
+- **Live API-backed:** `/login`, `/overview` (+ Daily Business Pulse audio), `/ask` (LangGraph + live Sarvam V2 + mic STT & TTS playback), `/voice` (multilingual voice command center + history), `/creator` (Brand Voice Profiles + 5-channel content packs + Tier 3 approval queue), `/finance` (invoices + GST verification + Sarvam Document AI `sarvam-vision-v1` + Tier 3 reminder queue), `/inventory`, `/crm`, `/support` (+ AI Draft Reply & approval queue), `/approvals`, `/integrations`, `/settings`.
+- **Honest planned-phase shells:** `/workforce`, `/inbox`, `/automations`.
 
 ---
 

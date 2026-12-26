@@ -55,6 +55,9 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
     workspace_type: Mapped[str] = mapped_column(String(40), nullable=False, default="business")
+    shop_hours: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    shop_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    shop_city: Mapped[str | None] = mapped_column(String(120), nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now

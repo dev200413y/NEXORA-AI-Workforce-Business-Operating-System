@@ -1,0 +1,215 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { AlertTriangle, Clock, Loader2, MapPin, PhoneCall, Store } from "lucide-react";
+import { formatInr } from "@/lib/api";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
+
+interface StoreProduct {
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  unit_price_inr: number;
+  stock_qty: number;
+  unit: string;
+  in_stock: boolean;
+  is_low_stock: boolean;
+  recommended_reorder_qty: number;
+  expiry_date: string | null;
+  days_to_expiry: number | null;
+  expiry_status: "none" | "ok" | "expiring_soon" | "expired" | string;
+}
+
+interface StorefrontData {
+  shop_name: string;
+  shop_slug: string;
+  shop_hours: string;
+  shop_phone: string | null;
+  shop_city: string | null;
+  workspace_type: string;
+  is_demo: boolean;
+  product_count: number;
+  low_stock_count: number;
+  expiring_count: number;
+  products: StoreProduct[];
+}
+
+export default function PublicStorefrontPage() {
+  const params = useParams<{ slug: string }>();
+  const slug = params?.slug || "kaveri-retail-demo";
+  const [data, setData] = useState<StorefrontData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/storefront/${encodeURIComponent(slug)}`);
+      if (!res.ok) throw new Error(`Shop '${slug}' not found.`);
+      setData((await res.json()) as StorefrontData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load storefront.");
+    } finally {
+      setLoading(false);
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FFF8F6] text-[#57423C]">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#973311]" /> Loading storefront...
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFF8F6] px-6 text-center text-[#241916]">
+        <h1 className="text-2xl font-bold text-[#973311]">Storefront not found</h1>
+        <p className="mt-2 text-sm text-[#57423C]">{error}</p>
+        <Link href="/studio" className="mt-4 text-xs font-bold text-[#973311] hover:underline">
+          ← Back to NEXORA Studio
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="min-h-screen bg-[#FFF8F6] text-[#241916]"
+      style={{ fontFamily: "var(--font-pt-sans), sans-serif" }}
+    >
+      <header className="border-b border-[#DEC0B8] bg-white px-6 py-5">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#973311] text-white">
+              <Store className="h-6 w-6" />
+            </div>
+            <div>
+              <h1
+                className="text-2xl font-bold tracking-tight text-[#241916]"
+                style={{ fontFamily: "var(--font-gelasio), serif" }}
+              >
+                {data.shop_name}
+              </h1>
+              <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-[#57423C]">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-[#973311]" /> {data.shop_hours}
+                </span>
+                {data.shop_city && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-[#973311]" /> {data.shop_city}
+                  </span>
+                )}
+                {data.shop_phone && (
+                  <a
+                    href={`tel:${data.shop_phone}`}
+                    className="inline-flex items-center gap-1 font-bold text-[#973311] hover:underline"
+                  >
+                    <PhoneCall className="h-3.5 w-3.5" /> {data.shop_phone}
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+          <Link
+            href="/studio"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-[#FFF1ED] px-4 py-1.5 text-xs font-bold text-[#973311]"
+          >
+            <PhoneCall className="h-3.5 w-3.5" />
+            Built by voice with NEXORA
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-6 py-6 space-y-6">
+        {(data.expiring_count > 0 || data.low_stock_count > 0) && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#9A5B13]/30 bg-[#FDEBD0]/50 px-4 py-3 text-xs text-[#6B3D08]">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              <strong>Owner Alerts:</strong> {data.low_stock_count} low-stock restock item(s) •{" "}
+              {data.expiring_count} batch expiry / clearance item(s) flagged live.
+            </span>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {data.products.map((p) => (
+            <div
+              key={p.id}
+              className="flex flex-col justify-between rounded-xl border border-[#DEC0B8] bg-white p-5"
+            >
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="rounded-full bg-[#FFE9E4] px-2.5 py-0.5 text-[10px] font-bold text-[#7A4434]">
+                    {p.category}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      !p.in_stock
+                        ? "bg-[#FFDAD6] text-[#93000A]"
+                        : p.is_low_stock
+                          ? "bg-[#FDEBD0] text-[#6B3D08]"
+                          : "bg-[#DDF3E4] text-[#0F472A]"
+                    }`}
+                  >
+                    {!p.in_stock
+                      ? "Out of stock"
+                      : p.is_low_stock
+                        ? `Low stock (${p.stock_qty} ${p.unit})`
+                        : `${p.stock_qty} ${p.unit} in stock`}
+                  </span>
+                </div>
+
+                {p.expiry_status === "expiring_soon" && (
+                  <p className="mt-2 inline-flex items-center gap-1 rounded bg-[#FDEBD0] px-2 py-0.5 text-[10px] font-bold text-[#6B3D08]">
+                    Clearance Deal · expires in {p.days_to_expiry}d ({p.expiry_date})
+                  </p>
+                )}
+                {p.expiry_status === "expired" && (
+                  <p className="mt-2 inline-flex items-center gap-1 rounded bg-[#FFDAD6] px-2 py-0.5 text-[10px] font-bold text-[#93000A]">
+                    Expired ({p.expiry_date}) — remove from shelf
+                  </p>
+                )}
+
+                <h2
+                  className="mt-3 text-base font-bold text-[#241916]"
+                  style={{ fontFamily: "var(--font-gelasio), serif" }}
+                >
+                  {p.name}
+                </h2>
+                <p
+                  className="mt-1 text-[11px] text-[#8B716A]"
+                  style={{ fontFamily: "var(--font-red-hat-mono), monospace" }}
+                >
+                  SKU: {p.sku}
+                </p>
+                {p.recommended_reorder_qty > 0 && (
+                  <p className="mt-1 text-[11px] text-[#9A5B13]">
+                    Suggested restock: +{p.recommended_reorder_qty} {p.unit}
+                  </p>
+                )}
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-dashed border-[#DEC0B8] pt-3">
+                <span className="text-lg font-bold text-[#973311]">
+                  {formatInr(p.unit_price_inr)}
+                </span>
+                <span className="text-[11px] text-[#57423C]">Call to order</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -11,7 +11,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!loading) {
-      router.replace(user ? "/overview" : "/login");
+      router.replace(user ? "/studio" : "/login");
     }
   }, [loading, user, router]);
 

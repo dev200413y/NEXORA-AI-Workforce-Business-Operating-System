@@ -1,32 +1,63 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Database, ShieldAlert } from "lucide-react";
+import { AlertCircle, ArrowRight, Database, ShieldAlert, Volume2 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { apiRequest, ApiError, formatRelativeTime } from "@/lib/api";
-import type { OverviewSummary } from "@/lib/types";
+import type { DailyBriefing, OverviewSummary, VoiceSynthesizeOut } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/state-panels";
 
 export default function OverviewPage() {
   const { activeWorkspace } = useAuth();
   const [data, setData] = useState<OverviewSummary | null>(null);
+  const [pulse, setPulse] = useState<DailyBriefing | null>(null);
+  const [playingPulse, setPlayingPulse] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiRequest<OverviewSummary>("/api/v1/overview/summary");
+      const [res, briefing] = await Promise.all([
+        apiRequest<OverviewSummary>("/api/v1/overview/summary"),
+        apiRequest<DailyBriefing>("/api/v1/dashboard/daily-briefing"),
+      ]);
       setData(res);
+      setPulse(briefing);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load overview.");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const playBriefing = async () => {
+    if (!pulse) return;
+    setPlayingPulse(true);
+    try {
+      const res = await apiRequest<VoiceSynthesizeOut>("/api/v1/voice/synthesize", {
+        method: "POST",
+        body: JSON.stringify({
+          text: pulse.summary_text,
+          language_code: "en-IN",
+          speaker: "simran_enhi_customer",
+          output_audio_codec: "mp3",
+        }),
+      });
+      if (audioRef.current) {
+        audioRef.current.src = `data:${res.mime_type};base64,${res.audio_base64}`;
+        await audioRef.current.play().catch(() => {});
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Voice briefing unavailable.");
+    } finally {
+      setPlayingPulse(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -101,6 +132,39 @@ export default function OverviewPage() {
           </Link>
         ))}
       </div>
+
+      {/* Daily Business Pulse */}
+      <audio ref={audioRef} className="hidden" />
+      {pulse && (
+        <section className="rounded-lg border bg-surface p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-ink">Daily Business Pulse</h2>
+              <StatusBadge status="verified" label="Evidence-backed" />
+            </div>
+            <button
+              type="button"
+              disabled={playingPulse}
+              onClick={() => void playBriefing()}
+              className="inline-flex items-center gap-1.5 rounded-md border bg-canvas px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-accent" />
+              {playingPulse ? "Generating audio..." : "Listen (Bulbul TTS)"}
+            </button>
+          </div>
+          <p className="text-xs text-ink-muted">{pulse.summary_text}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {pulse.highlights.map((h) => (
+              <span
+                key={h}
+                className="rounded border bg-canvas px-2 py-0.5 text-[11px] text-ink-muted"
+              >
+                {h}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Main grid */}
       <div className="grid gap-6 lg:grid-cols-3">

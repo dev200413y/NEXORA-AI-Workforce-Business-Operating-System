@@ -26,7 +26,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace("/overview");
+      router.replace("/studio");
     }
   }, [loading, user, router]);
 
@@ -35,7 +35,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await demoLogin(account);
-      router.replace("/overview");
+      router.replace("/studio");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Demo login failed.");
     } finally {
@@ -59,7 +59,7 @@ export default function LoginPage() {
           workspace_type: workspaceType,
         });
       }
-      router.replace("/overview");
+      router.replace("/studio");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Authentication failed.");
     } finally {

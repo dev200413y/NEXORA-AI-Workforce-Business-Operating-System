@@ -89,6 +89,9 @@ class Product(Base):
     reorder_level: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     unit: Mapped[str] = mapped_column(String(32), nullable=False, default="units")
     supplier_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    mfg_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    expiry_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    batch_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now

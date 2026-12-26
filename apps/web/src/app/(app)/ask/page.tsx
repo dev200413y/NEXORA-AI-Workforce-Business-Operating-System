@@ -1,18 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   ArrowRight,
   Loader2,
   MessageSquarePlus,
+  Mic,
   Send,
   ShieldCheck,
   Sparkles,
+  Square,
+  Volume2,
   Wrench,
 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/components/auth-provider";
-import { apiRequest, ApiError, formatRelativeTime } from "@/lib/api";
+import { apiRequest, ApiError, formatRelativeTime, getStoredToken } from "@/lib/api";
 import type {
   AgentChatResponse,
   ChatMessage,
@@ -20,6 +23,8 @@ import type {
   ConversationDetail,
   Paginated,
   ToolResult,
+  VoiceSynthesizeOut,
+  VoiceTranscribeOut,
 } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 import { ErrorPanel } from "@/components/state-panels";
@@ -92,6 +97,90 @@ export default function AskNexoraPage() {
   const [scope, setScope] = useState<Scope>("all");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+
+  const apiBase =
+    process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
+
+  const speakMessage = async (msgId: string, text: string) => {
+    setSpeakingId(msgId);
+    setError(null);
+    try {
+      const res = await apiRequest<VoiceSynthesizeOut>("/api/v1/voice/synthesize", {
+        method: "POST",
+        body: JSON.stringify({
+          text,
+          language_code: "en-IN",
+          speaker: "simran_enhi_customer",
+          output_audio_codec: "mp3",
+        }),
+      });
+      if (audioPlayerRef.current) {
+        audioPlayerRef.current.src = `data:${res.mime_type};base64,${res.audio_base64}`;
+        await audioPlayerRef.current.play().catch(() => {});
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Voice synthesis failed.");
+    } finally {
+      setSpeakingId(null);
+    }
+  };
+
+  const toggleRecording = async () => {
+    if (recording) {
+      mediaRecorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        setTranscribing(true);
+        try {
+          const form = new FormData();
+          form.append("file", blob, "ask.webm");
+          form.append("language_code", "unknown");
+          form.append("mode", "codemix");
+          const token = getStoredToken();
+          const r = await fetch(`${apiBase}/api/v1/voice/transcribe`, {
+            method: "POST",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            credentials: "include",
+            body: form,
+          });
+          if (!r.ok) {
+            throw new Error(`Transcription failed (${r.status})`);
+          }
+          const data = (await r.json()) as VoiceTranscribeOut;
+          if (data.transcript) {
+            setPrompt((prev) => (prev ? `${prev} ${data.transcript}` : data.transcript));
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not transcribe audio.");
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecording(true);
+    } catch {
+      setError("Microphone access denied or unavailable.");
+    }
+  };
 
   const loadConversations = useCallback(async () => {
     try {
@@ -286,6 +375,16 @@ export default function AskNexoraPage() {
                       <span className="text-[10px] text-ink-muted">
                         {formatRelativeTime(m.created_at)}
                       </span>
+                      <button
+                        type="button"
+                        disabled={speakingId === m.id}
+                        onClick={() => void speakMessage(m.id, m.content)}
+                        className="ml-auto inline-flex items-center gap-1 rounded border bg-surface px-1.5 py-0.5 text-[10px] text-ink-muted hover:text-ink disabled:opacity-50"
+                        title="Play spoken reply via Sarvam Bulbul v4-flash"
+                      >
+                        <Volume2 className="h-3 w-3 text-accent" />
+                        {speakingId === m.id ? "Synthesizing..." : "Listen"}
+                      </button>
                     </div>
                   )}
                   <div className="whitespace-pre-wrap">{m.content}</div>
@@ -305,6 +404,7 @@ export default function AskNexoraPage() {
           )}
         </div>
 
+        <audio ref={audioPlayerRef} className="hidden" />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -312,10 +412,29 @@ export default function AskNexoraPage() {
           }}
           className="flex items-center gap-2 border-t bg-canvas p-3"
         >
+          <button
+            type="button"
+            onClick={() => void toggleRecording()}
+            disabled={transcribing || sending}
+            title={recording ? "Stop recording" : "Speak via Sarvam Saaras v4"}
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border ${
+              recording
+                ? "border-rose-500 bg-rose-600 text-white animate-pulse"
+                : "bg-surface text-ink-muted hover:text-ink"
+            } disabled:opacity-50`}
+          >
+            {transcribing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : recording ? (
+              <Square className="h-3.5 w-3.5" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
           <input
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask about stock, create a ticket, log a CRM follow-up, or draft an email..."
+            placeholder="Ask by text or mic in English, Hindi, or Hinglish..."
             className="flex-1 rounded-md border bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
           />
           <button

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,7 @@ from app.core.db import get_db
 from app.core.deps import TenantContext, get_tenant_context
 from app.repositories.workspace_repo import WorkspaceRepository
 from app.schemas.api import (
+    DailyBriefingOut,
     ExceptionItem,
     IntegrationHealthOut,
     LedgerOut,
@@ -120,4 +123,61 @@ def list_ledger(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/dashboard/daily-briefing", response_model=DailyBriefingOut)
+def get_daily_briefing(
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> DailyBriefingOut:
+    """Evidence-backed Daily Business Pulse from real workspace records."""
+    settings = get_settings()
+    repo = WorkspaceRepository(db, ctx.workspace.id)
+    counts_raw = repo.summary_counts()
+    low_stock, _ = repo.list_products(low_stock_only=True, limit=5)
+    integrations = collect_integration_health(settings)
+
+    highlights = [
+        f"{counts_raw['total_products']} product(s) tracked; "
+        f"{counts_raw['low_stock_products']} low-stock alert(s).",
+        f"{counts_raw['total_leads']} active lead(s) across {counts_raw['total_customers']} "
+        "customer record(s).",
+        f"{counts_raw['open_tickets']} open support ticket(s).",
+        f"{counts_raw['pending_approvals']} external action(s) awaiting human approval.",
+    ]
+    if low_stock:
+        skus = ", ".join(p.sku for p in low_stock)
+        highlights.append(f"Priority restock SKUs: {skus}.")
+
+    missing_data_notes = [
+        f"{h.display_name} is {h.status} — not included in live metrics."
+        for h in integrations
+        if h.status in ("not_configured", "disconnected", "error")
+    ]
+    headline = (
+        f"{ctx.workspace.name}: {counts_raw['pending_approvals']} approval(s), "
+        f"{counts_raw['low_stock_products']} low-stock SKU(s), "
+        f"{counts_raw['open_tickets']} open ticket(s)"
+    )
+    summary_text = (
+        f"Daily Business Pulse for {ctx.workspace.name}. "
+        f"You have {counts_raw['total_products']} products tracked with "
+        f"{counts_raw['low_stock_products']} low-stock alerts, "
+        f"{counts_raw['total_leads']} active leads, "
+        f"{counts_raw['open_tickets']} open support tickets, and "
+        f"{counts_raw['pending_approvals']} actions waiting in the Approval Inbox."
+    )
+    if missing_data_notes:
+        summary_text += f" Note: {len(missing_data_notes)} external connector(s) are not connected."
+
+    return DailyBriefingOut(
+        workspace_name=ctx.workspace.name,
+        generated_at=datetime.now(UTC),
+        headline=headline,
+        summary_text=summary_text,
+        highlights=highlights,
+        missing_data_notes=missing_data_notes,
+        counts=OverviewCounts(**counts_raw),
+        provider_mode="live_db_evidence",
     )
