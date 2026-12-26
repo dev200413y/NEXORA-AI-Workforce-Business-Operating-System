@@ -1,0 +1,8 @@
+{
+  "name": "nexora-web",
+  "deploy": {
+    "install": "npm --prefix apps/web ci",
+    "build": "cd apps/web && npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": "apps/web/.amplify"
+  }
+}
