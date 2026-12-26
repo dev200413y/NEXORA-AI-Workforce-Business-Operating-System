@@ -1,0 +1,27 @@
+version: 1.0
+runtime: python312
+build:
+  commands:
+    build:
+      - pip3 install --no-cache-dir -r requirements.txt
+run:
+  runtime-version: 3.12
+  command: sh start_apprunner.sh
+  network:
+    port: 8000
+    env: PORT
+  env:
+    - name: APP_ENV
+      value: production
+    - name: ENABLE_DEMO_LOGIN
+      value: "true"
+    - name: ENABLE_DEMO_SEED
+      value: "true"
+    - name: SARVAM_CHAT_MODEL
+      value: sarvam-105b
+    - name: SARVAM_STT_MODEL
+      value: saaras:v4
+    - name: SARVAM_TTS_MODEL
+      value: bulbul:v4-flash
+    - name: SARVAM_DOC_MODEL
+      value: sarvam-vision-v1
