@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -59,7 +58,7 @@ type Priority = "low" | "medium" | "high";
 
 export default function NexoraStudioPage() {
   const { loading, user, activeWorkspace, demoLogin } = useAuth();
-  const router = useRouter();
+  const autoDemoAttemptedRef = useRef(false);
 
   const [selectedLang, setSelectedLang] = useState(LANGUAGES[0]);
   const [orbState, setOrbState] = useState<OrbState>("idle");
@@ -190,14 +189,19 @@ export default function NexoraStudioPage() {
   }, []);
 
   useEffect(() => {
-    if (!loading && !user) {
-      // Keep clean demo-entry prompt instead of jarring blank screen.
+    if (!loading && !user && !autoDemoAttemptedRef.current) {
+      autoDemoAttemptedRef.current = true;
+      void demoLogin("retail")
+        .then(() => void loadTasks())
+        .catch(() => {
+          // Backend may still be booting; keep the main Studio UI open without login gate.
+        });
       return;
     }
     if (user) {
       void loadTasks();
     }
-  }, [loading, user, activeWorkspace?.workspace_id, loadTasks]);
+  }, [loading, user, activeWorkspace?.workspace_id, demoLogin, loadTasks]);
 
   const animateAutoFill = (data: StudioExtractResponse, src: "voice" | "text"): string[] => {
     setRawPrompt(data.transcript);
@@ -722,8 +726,12 @@ export default function NexoraStudioPage() {
 
   const handleOrbClick = async () => {
     if (!user) {
-      setError("Enter a demo workspace first to start speaking.");
-      return;
+      try {
+        await demoLogin("retail");
+      } catch {
+        setError("Connecting to NEXORA backend — please try again in a moment.");
+        return;
+      }
     }
     // Barge-in while speaking -> cut audio immediately and listen for next turn!
     if (orbState === "speaking") {
@@ -758,8 +766,12 @@ export default function NexoraStudioPage() {
     const clean = (overrideText ?? textInput).trim();
     if (!clean) return;
     if (!user) {
-      setError("Enter a demo workspace first.");
-      return;
+      try {
+        await demoLogin("retail");
+      } catch {
+        setError("Connecting to NEXORA backend — please try again in a moment.");
+        return;
+      }
     }
     setTextInput(clean);
     setOrbState("thinking");
@@ -888,8 +900,12 @@ export default function NexoraStudioPage() {
 
   const scanProductPhoto = async (file: File) => {
     if (!user) {
-      setError("Enter a workspace first to scan product photos.");
-      return;
+      try {
+        await demoLogin("retail");
+      } catch {
+        setError("Connecting to NEXORA backend — please try again in a moment.");
+        return;
+      }
     }
     const previewUrl = URL.createObjectURL(file);
     setMobileView("chat");
@@ -954,50 +970,6 @@ export default function NexoraStudioPage() {
 
   const filteredTasks =
     activeTab === "all" ? tasks : tasks.filter((t) => t.task_type === activeTab);
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FFF8F6] text-[#57423C]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#973311]" /> Loading NEXORA Studio...
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div
-        className="flex min-h-screen flex-col items-center justify-center bg-[#FFF8F6] px-6 text-center text-[#241916]"
-        style={{ fontFamily: "var(--font-pt-sans), sans-serif" }}
-      >
-        <h1
-          className="text-4xl font-bold tracking-tight text-[#973311]"
-          style={{ fontFamily: "var(--font-gelasio), serif" }}
-        >
-          NEXORA
-        </h1>
-        <p className="mt-2 max-w-md text-base text-[#57423C]">
-          Stop procrastinating. Say it once—watch your form fill itself, tasks schedule, emails
-          draft, and proof print out.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => void demoLogin("retail").then(() => void loadTasks())}
-            className="rounded-full bg-[#973311] px-6 py-2.5 text-sm font-bold text-[#FFF8F6] hover:bg-[#B84A27]"
-          >
-            Enter Demo Studio (Kaveri Retail)
-          </button>
-          <button
-            type="button"
-            onClick={() => router.push("/login")}
-            className="rounded-full border border-[#DEC0B8] bg-white px-6 py-2.5 text-sm font-bold text-[#241916] hover:bg-[#FFF1ED]"
-          >
-            Sign in / Create workspace
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
