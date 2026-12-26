@@ -14,6 +14,7 @@ from app.core import db as db_module
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
+from app.core.rate_limit import check_request_rate_limit
 
 
 def create_app() -> FastAPI:
@@ -40,6 +41,10 @@ def create_app() -> FastAPI:
         req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
         token = request_id_ctx.set(req_id)
         try:
+            limited = check_request_rate_limit(request)
+            if limited is not None:
+                limited.headers["X-Request-ID"] = req_id
+                return limited
             response: Response = await call_next(request)
             response.headers["X-Request-ID"] = req_id
             return response
