@@ -34,6 +34,7 @@ interface LiveVideoCallModalProps {
   open: boolean;
   languageCode: string;
   history: Array<{ role: "user" | "assistant"; content: string }>;
+  audioElementRef?: React.RefObject<HTMLAudioElement | null>;
   onClose: () => void;
   onTurnResult: (res: LiveVideoTurnResult) => void;
 }
@@ -44,6 +45,7 @@ export function LiveVideoCallModal({
   open,
   languageCode,
   history,
+  audioElementRef,
   onClose,
   onTurnResult,
 }: LiveVideoCallModalProps) {
@@ -54,7 +56,12 @@ export function LiveVideoCallModal({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const bargeRafRef = useRef<number | null>(null);
-  const audioOutRef = useRef<HTMLAudioElement | null>(null);
+  const localAudioRef = useRef<HTMLAudioElement | null>(null);
+  const getAudioEl = useCallback(
+    () => audioElementRef?.current || localAudioRef.current,
+    [audioElementRef]
+  );
+  const inFlightRef = useRef(false);
   const openRef = useRef(open);
   openRef.current = open;
   const mutedRef = useRef(false);
@@ -62,6 +69,8 @@ export function LiveVideoCallModal({
   langRef.current = languageCode;
   const historyRef = useRef(history);
   historyRef.current = history;
+  const onTurnResultRef = useRef(onTurnResult);
+  onTurnResultRef.current = onTurnResult;
 
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [callState, setCallState] = useState<CallState>("connecting");
@@ -106,11 +115,12 @@ export function LiveVideoCallModal({
   }, []);
 
   const stopPlayback = useCallback(() => {
-    if (audioOutRef.current) {
-      audioOutRef.current.pause();
-      audioOutRef.current.currentTime = 0;
+    const el = getAudioEl();
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
     }
-  }, []);
+  }, [getAudioEl]);
 
   const captureFrameBlob = useCallback(async (): Promise<Blob | null> => {
     const v = videoRef.current;
@@ -134,7 +144,8 @@ export function LiveVideoCallModal({
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
       });
-      if (!openRef.current || !audioOutRef.current || audioOutRef.current.paused) {
+      const el = getAudioEl();
+      if (!openRef.current || !el || el.paused) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -152,7 +163,8 @@ export function LiveVideoCallModal({
       let loudAt: number | null = null;
 
       const tick = () => {
-        if (!openRef.current || !audioOutRef.current || audioOutRef.current.paused) return;
+        const cur = getAudioEl();
+        if (!openRef.current || !cur || cur.paused) return;
         analyser.getByteTimeDomainData(td);
         let sq = 0;
         for (let i = 0; i < td.length; i++) {
@@ -182,11 +194,12 @@ export function LiveVideoCallModal({
     } catch {
       // Tap fallback
     }
-  }, [stopAudioLoop, stopPlayback]);
+  }, [getAudioEl, stopAudioLoop, stopPlayback]);
 
   const speakReply = useCallback(
     (text: string, langCode: string) => {
-      if (!audioOutRef.current || !text.trim()) {
+      const el = getAudioEl();
+      if (!el || !text.trim()) {
         if (openRef.current && !mutedRef.current) void startListeningRef.current();
         return;
       }
@@ -210,8 +223,11 @@ export function LiveVideoCallModal({
         speaker: "simran_enhi_customer",
       });
       setCallState("speaking");
-      audioOutRef.current.src = `${API_BASE}/api/v1/voice/stream-tts?${params.toString()}`;
-      audioOutRef.current.onended = () => {
+      setErrorMsg(null);
+      el.volume = 1.0;
+      el.muted = false;
+      el.src = `${API_BASE}/api/v1/voice/stream-tts?${params.toString()}`;
+      el.onended = () => {
         stopAudioLoop();
         if (openRef.current && !mutedRef.current) {
           window.setTimeout(() => void startListeningRef.current(), 220);
@@ -219,27 +235,35 @@ export function LiveVideoCallModal({
           setCallState("listening");
         }
       };
-      audioOutRef.current.onerror = () => {
+      el.onerror = () => {
+        setErrorMsg("Voice playback error — tap screen to unmute audio.");
         stopAudioLoop();
         if (openRef.current && !mutedRef.current) void startListeningRef.current();
       };
-      void audioOutRef.current
+      void el
         .play()
-        .then(() => void startBargeInWatch())
+        .then(() => {
+          window.setTimeout(() => {
+            if (openRef.current && el && !el.paused) void startBargeInWatch();
+          }, 250);
+        })
         .catch(() => {
+          setErrorMsg("Tap Replay or unmute browser tab to hear voice.");
           if (openRef.current && !mutedRef.current) void startListeningRef.current();
         });
     },
-    [startBargeInWatch, stopAudioLoop]
+    [getAudioEl, startBargeInWatch, stopAudioLoop]
   );
 
   const sendFrameAndAudio = useCallback(
     async (audioBlob: Blob | null, ext = "webm") => {
+      if (inFlightRef.current) return;
       const frame = await captureFrameBlob();
       if (!frame) {
         if (openRef.current && !mutedRef.current) void startListeningRef.current();
         return;
       }
+      inFlightRef.current = true;
       setCallState("thinking");
       setErrorMsg(null);
       try {
@@ -267,9 +291,11 @@ export function LiveVideoCallModal({
         setCaptionUser(data.transcript);
         setCaptionAi(data.summary);
         setLastLatency(data.latency_ms);
-        onTurnResult({ ...data, frameUrl });
+        onTurnResultRef.current({ ...data, frameUrl });
+        inFlightRef.current = false;
         speakReply(data.summary, data.detected_language);
       } catch (err) {
+        inFlightRef.current = false;
         setErrorMsg(err instanceof Error ? err.message : "Could not analyze camera frame.");
         if (openRef.current && !mutedRef.current) {
           window.setTimeout(() => void startListeningRef.current(), 600);
@@ -278,7 +304,7 @@ export function LiveVideoCallModal({
         }
       }
     },
-    [captureFrameBlob, onTurnResult, speakReply]
+    [captureFrameBlob, speakReply]
   );
 
   const startListening = useCallback(async () => {
@@ -400,10 +426,11 @@ export function LiveVideoCallModal({
     const boot = async () => {
       setCallState("connecting");
       setErrorMsg(null);
-      if (audioOutRef.current) {
-        audioOutRef.current.src =
-          "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-        void audioOutRef.current.play().catch(() => {});
+      inFlightRef.current = false;
+      const el = getAudioEl();
+      if (el) {
+        el.volume = 1.0;
+        el.muted = false;
       }
       try {
         stopCamera();
@@ -421,7 +448,7 @@ export function LiveVideoCallModal({
           await videoRef.current.play().catch(() => {});
         }
         if (!mutedRef.current) {
-          await startListening();
+          await startListeningRef.current();
         }
       } catch {
         if (!cancelled) {
@@ -434,11 +461,14 @@ export function LiveVideoCallModal({
 
     return () => {
       cancelled = true;
+      inFlightRef.current = false;
       stopPlayback();
       stopAudioLoop();
       stopCamera();
     };
-  }, [open, facingMode, startListening, stopAudioLoop, stopCamera, stopPlayback]);
+    // Strictly depend on [open, facingMode] so chat updates NEVER tear down camera or TTS!
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, facingMode]);
 
   if (!open) return null;
 
@@ -456,7 +486,7 @@ export function LiveVideoCallModal({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#0B0D12] text-white">
-      <audio ref={audioOutRef} className="hidden" />
+      <audio ref={localAudioRef} className="hidden" />
 
       {/* Live Camera Viewfinder */}
       <video

@@ -1361,6 +1361,14 @@ export default function NexoraStudioPage() {
               onClick={() => {
                 endLiveCall();
                 setCameraOpen(false);
+                // Unlock audio element synchronously on this user gesture so TTS always plays!
+                if (audioOutRef.current) {
+                  audioOutRef.current.volume = 1.0;
+                  audioOutRef.current.muted = false;
+                  audioOutRef.current.src =
+                    "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+                  void audioOutRef.current.play().catch(() => {});
+                }
                 setVideoCallOpen(true);
               }}
               aria-label="Start live video call"
@@ -1405,6 +1413,7 @@ export default function NexoraStudioPage() {
         open={videoCallOpen}
         languageCode={selectedLang.code}
         history={chatHistoryRef.current}
+        audioElementRef={audioOutRef}
         onClose={() => setVideoCallOpen(false)}
         onTurnResult={(res: LiveVideoTurnResult) => {
           const prodScan: ScannedProductDraft | undefined =
