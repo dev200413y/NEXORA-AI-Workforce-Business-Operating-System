@@ -350,7 +350,7 @@ export default function NexoraStudioPage() {
     releaseBargeInMic();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
       });
       if (!liveCallRef.current || !audioOutRef.current || audioOutRef.current.paused) {
         stream.getTracks().forEach((t) => t.stop());
@@ -366,8 +366,8 @@ export default function NexoraStudioPage() {
       const td = new Uint8Array(analyser.fftSize);
       const monitorStartedAt = Date.now();
       const echoSamples: number[] = [];
-      // High echo-safe floor so tiny clicks, breaths, fans, or speaker bleed never cut AI off.
-      let bargeThreshold = 0.62;
+      // Balanced echo-safe floor so normal "wait / ruko" interrupts without shouting.
+      let bargeThreshold = 0.44;
       let loudStartedAt: number | null = null;
       let quietFrames = 0;
 
@@ -381,22 +381,23 @@ export default function NexoraStudioPage() {
           const v = (td[i] - 128) / 128;
           sumSq += v * v;
         }
-        const rms = Math.min(1, Math.sqrt(sumSq / td.length) * 4.5);
+        // Boost gain (7.5x) so normal indoor speaking voice registers clearly without yelling.
+        const rms = Math.min(1, Math.sqrt(sumSq / td.length) * 7.5);
         setAudioLevel(rms);
         const elapsed = Date.now() - monitorStartedAt;
 
-        // First 650ms: let echo canceller settle and measure AI speaker bleed floor.
-        if (elapsed < 650) {
+        // First 600ms: let echo canceller settle and measure AI speaker bleed floor.
+        if (elapsed < 600) {
           echoSamples.push(rms);
           const avgEcho = echoSamples.reduce((a, b) => a + b, 0) / Math.max(1, echoSamples.length);
-          bargeThreshold = Math.min(0.88, Math.max(0.58, avgEcho * 2.1 + 0.24));
+          bargeThreshold = Math.min(0.75, Math.max(0.42, avgEcho * 1.9 + 0.16));
           setMicThreshold(bargeThreshold);
         } else if (rms > bargeThreshold) {
           quietFrames = 0;
           if (loudStartedAt === null) {
             loudStartedAt = Date.now();
-          } else if (Date.now() - loudStartedAt >= 320) {
-            // Sustained real human speech (>=320ms above echo-safe floor) -> interrupt cleanly!
+          } else if (Date.now() - loudStartedAt >= 240) {
+            // Normal sustained speech (>=240ms) -> interrupt cleanly!
             interruptAudio();
             clearBargeInAndNudge();
             releaseBargeInMic();
@@ -592,7 +593,7 @@ export default function NexoraStudioPage() {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
-          noiseSuppression: true,
+          noiseSuppression: false,
           autoGainControl: true,
           channelCount: 1,
           sampleRate: 16000,
@@ -692,27 +693,27 @@ export default function NexoraStudioPage() {
           const v = (td[i] - 128) / 128;
           sumSq += v * v;
         }
-        const rms = Math.min(1, Math.sqrt(sumSq / td.length) * 4.5);
+        const rms = Math.min(1, Math.sqrt(sumSq / td.length) * 7.5);
         setAudioLevel(rms);
 
         const now = Date.now();
         const elapsed = now - listenStartedAtRef.current;
 
         if (elapsed < 380) {
-          // Ignore sudden bumps > 0.45 during calibration so threshold never locks too high.
-          if (rms < 0.45) noiseSamples.push(rms);
+          // Ignore sudden bumps > 0.55 during calibration so threshold never locks too high.
+          if (rms < 0.55) noiseSamples.push(rms);
           const avgNoise = noiseSamples.length
             ? noiseSamples.reduce((a, b) => a + b, 0) / noiseSamples.length
             : 0.05;
-          threshold = Math.min(0.55, Math.max(0.22, avgNoise * 2.4 + 0.11));
+          threshold = Math.min(0.52, Math.max(0.20, avgNoise * 2.2 + 0.08));
           setMicThreshold(threshold);
         } else if (!speechStartedRef.current) {
           if (rms > threshold) {
             quietDipFrames = 0;
             if (speechOnsetAt === null) {
               speechOnsetAt = now;
-            } else if (now - speechOnsetAt >= 120) {
-              // Balanced >=120ms onset: ignores clicks/fan while catching normal soft speech!
+            } else if (now - speechOnsetAt >= 110) {
+              // Catches normal indoor voice cleanly without needing to shout!
               speechStartedRef.current = true;
               nudgedOnceRef.current = false;
               lastVoiceAtRef.current = now;
