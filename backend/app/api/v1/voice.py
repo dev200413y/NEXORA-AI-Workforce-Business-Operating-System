@@ -7,10 +7,17 @@ import re
 import httpx
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.adapters.sarvam import SarvamSTTAdapter, SarvamTTSAdapter
+from app.adapters.sarvam import (
+    SarvamDictateAdapter,
+    SarvamPrismAdapter,
+    SarvamSTTAdapter,
+    SarvamTranslateAdapter,
+    SarvamTTSAdapter,
+)
 from app.agents.orchestrator import run_orchestrator
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -264,4 +271,59 @@ def list_voice_history(
         total=int(total),
         limit=limit,
         offset=offset,
+    )
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    target_language_code: str = Field(default="hi-IN", max_length=16)
+    source_language_code: str = Field(default="auto", max_length=16)
+    mode: str = Field(default="modern-colloquial", max_length=40)
+
+
+@router.post("/translate")
+def translate_text(payload: TranslateRequest) -> dict[str, str]:
+    """Translate storefront/UI text across Indian languages using Sarvam Mayura (mayura:v1)."""
+    settings = get_settings()
+    adapter = SarvamTranslateAdapter(settings)
+    return adapter.translate(
+        text=payload.text,
+        target_language_code=payload.target_language_code,
+        source_language_code=payload.source_language_code,
+        mode=payload.mode,
+    )
+
+
+class TriageRequest(BaseModel):
+    text: str = Field(min_length=2, max_length=1500)
+
+
+@router.post("/triage")
+def triage_with_prism(
+    payload: TriageRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
+) -> dict[str, object]:
+    """Fast calibrated intent/priority decisioning via Sarvam Prism (POST /v2/systemone)."""
+    del ctx
+    settings = get_settings()
+    adapter = SarvamPrismAdapter(settings)
+    return adapter.triage_utterance(text=payload.text)
+
+
+@router.post("/dictate")
+async def dictate_audio(
+    file: UploadFile = File(...),
+    language_code: str = Form(default="auto"),
+    ctx: TenantContext = Depends(get_tenant_context),
+) -> dict[str, str]:
+    """Clean punctuated speech-to-text via Sarvam Dictate (POST /v2/dictate)."""
+    del ctx
+    settings = get_settings()
+    audio_bytes = await file.read()
+    adapter = SarvamDictateAdapter(settings)
+    return adapter.dictate(
+        audio_bytes=audio_bytes,
+        filename=file.filename or "clip.webm",
+        content_type=file.content_type or "audio/webm",
+        language_code=language_code,
     )

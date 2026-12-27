@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import httpx
@@ -414,3 +415,220 @@ class SarvamDocumentAIAdapter(_BaseSarvamAdapter):
                 status_code=502,
                 code="sarvam_doc_ai_error",
             ) from exc
+
+
+class SarvamTranslateAdapter(_BaseSarvamAdapter):
+    """Mayura / Sarvam Translate API (POST /translate)."""
+
+    provider = "sarvam_translate"
+    display_name = "Sarvam Mayura Translate"
+    endpoint_path = "/translate"
+    supported_actions = ["translate_text"]
+
+    def _model_id(self) -> str:
+        return "mayura:v1"
+
+    def translate(
+        self,
+        *,
+        text: str,
+        target_language_code: str,
+        source_language_code: str = "auto",
+        mode: str = "modern-colloquial",
+    ) -> dict[str, Any]:
+        if not self._settings.sarvam_configured:
+            raise NexoraError(
+                "Sarvam Translate is not configured (missing SARVAM_API_KEY).",
+                status_code=503,
+                code="integration_not_configured",
+            )
+        cleaned = text.strip()
+        if not cleaned:
+            raise NexoraError("Text to translate cannot be empty.", status_code=400)
+        if len(cleaned) > 1000:
+            cleaned = cleaned[:1000]
+
+        url = f"{self._settings.sarvam_api_base_url.rstrip('/')}/translate"
+        headers = {
+            "api-subscription-key": self._settings.sarvam_api_key.strip(),
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "input": cleaned,
+            "source_language_code": source_language_code,
+            "target_language_code": target_language_code,
+            "model": "mayura:v1",
+            "mode": mode,
+        }
+        try:
+            resp = httpx.post(url, headers=headers, json=payload, timeout=15.0)
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Translate unreachable: {type(exc).__name__}",
+                status_code=502,
+                code="sarvam_translate_error",
+            ) from exc
+        if resp.status_code >= 400:
+            raise NexoraError(
+                f"Sarvam Translate returned HTTP {resp.status_code}.",
+                status_code=502,
+                code="sarvam_translate_http_error",
+            )
+        data = resp.json()
+        return {
+            "translated_text": str(data.get("translated_text") or cleaned),
+            "source_language_code": str(data.get("source_language_code") or source_language_code),
+            "target_language_code": target_language_code,
+            "model": "mayura:v1",
+        }
+
+
+class SarvamPrismAdapter(_BaseSarvamAdapter):
+    """Sarvam Prism System-1 Decisions API (POST /v2/systemone)."""
+
+    provider = "sarvam_prism"
+    display_name = "Sarvam Prism Decisions"
+    endpoint_path = "/v2/systemone"
+    supported_actions = ["triage_decision", "classify_intent", "score_priority"]
+
+    def _model_id(self) -> str:
+        return "sarvam-prism"
+
+    def triage_utterance(self, *, text: str) -> dict[str, Any]:
+        """Fast calibrated triage: is_action (noul), task_type (choice), priority (choice)."""
+        if not self._settings.sarvam_configured:
+            raise NexoraError(
+                "Sarvam Prism is not configured (missing SARVAM_API_KEY).",
+                status_code=503,
+                code="integration_not_configured",
+            )
+        cleaned = text.strip()
+        if not cleaned:
+            raise NexoraError("Text to triage cannot be empty.", status_code=400)
+
+        url = f"{self._settings.sarvam_api_base_url.rstrip('/')}/v2/systemone"
+        headers = {
+            "api-subscription-key": self._settings.sarvam_api_key.strip(),
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": "sarvam-prism",
+            "state": cleaned[:1500],
+            "questions": {
+                "is_action": {
+                    "type": "noul",
+                    "instructions": (
+                        "Does the user want to create or update a task, reminder, "
+                        "follow-up, or email draft?"
+                    ),
+                },
+                "task_type": {
+                    "type": "choice",
+                    "instructions": "Pick the best action type.",
+                    "criteria": {
+                        "task": "General to-do or work item",
+                        "follow_up": "Follow up with a person or customer",
+                        "reminder": "Time-based reminder or alert",
+                        "gmail_draft": "Draft an email",
+                    },
+                },
+                "priority": {
+                    "type": "choice",
+                    "instructions": "Pick priority level.",
+                    "criteria": {
+                        "low": "Not urgent, anytime later",
+                        "medium": "Normal priority",
+                        "high": "Urgent, ASAP, or critical",
+                    },
+                },
+            },
+        }
+        try:
+            resp = httpx.post(url, headers=headers, json=payload, timeout=12.0)
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Prism unreachable: {type(exc).__name__}",
+                status_code=502,
+                code="sarvam_prism_error",
+            ) from exc
+        if resp.status_code >= 400:
+            raise NexoraError(
+                f"Sarvam Prism returned HTTP {resp.status_code}.",
+                status_code=502,
+                code="sarvam_prism_http_error",
+            )
+        data = resp.json()
+        answers = data.get("answers") or {}
+        is_action_prob = float((answers.get("is_action") or {}).get("noul") or 0.0)
+        task_ans = answers.get("task_type") or {}
+        prio_ans = answers.get("priority") or {}
+        return {
+            "model": str(data.get("model") or "sarvam-prism"),
+            "is_action_prob": round(is_action_prob, 3),
+            "is_action": is_action_prob >= 0.5,
+            "task_type": str(task_ans.get("choice") or "task"),
+            "task_confidence": round(float(task_ans.get("confidence") or 0.0), 3),
+            "priority": str(prio_ans.get("choice") or "medium"),
+            "priority_confidence": round(float(prio_ans.get("confidence") or 0.0), 3),
+        }
+
+
+class SarvamDictateAdapter(_BaseSarvamAdapter):
+    """Sarvam Dictate Clip API (POST /v2/dictate) — finished formatted text from speech."""
+
+    provider = "sarvam_dictate"
+    display_name = "Sarvam Dictate"
+    endpoint_path = "/v2/dictate"
+    supported_actions = ["dictate_clip"]
+
+    def _model_id(self) -> str:
+        return "sarvam-dictate-v2"
+
+    def dictate(
+        self,
+        *,
+        audio_bytes: bytes,
+        filename: str = "clip.webm",
+        content_type: str = "audio/webm",
+        language_code: str = "auto",
+        vocabulary: list[str] | None = None,
+    ) -> dict[str, Any]:
+        if not self._settings.sarvam_configured:
+            raise NexoraError(
+                "Sarvam Dictate is not configured (missing SARVAM_API_KEY).",
+                status_code=503,
+                code="integration_not_configured",
+            )
+        if not audio_bytes:
+            raise NexoraError("Audio file cannot be empty.", status_code=400)
+
+        url = f"{self._settings.sarvam_api_base_url.rstrip('/')}/v2/dictate"
+        headers = {"api-subscription-key": self._settings.sarvam_api_key.strip()}
+        vocab = vocabulary or ["NEXORA", "Sarvam", "Kaveri Retail", "MRP", "GST", "SKU"]
+        form_data = {
+            "language_code": language_code or "auto",
+            "mode": "codemix",
+            "vocabulary": json.dumps(vocab),
+        }
+        files = {"file": (filename, audio_bytes, content_type)}
+        try:
+            resp = httpx.post(url, headers=headers, data=form_data, files=files, timeout=25.0)
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Dictate unreachable: {type(exc).__name__}",
+                status_code=502,
+                code="sarvam_dictate_error",
+            ) from exc
+        if resp.status_code >= 400:
+            raise NexoraError(
+                f"Sarvam Dictate returned HTTP {resp.status_code}.",
+                status_code=502,
+                code="sarvam_dictate_http_error",
+            )
+        data = resp.json()
+        text = str(data.get("text") or data.get("transcript") or data.get("output") or "").strip()
+        return {
+            "text": text,
+            "language_code": str(data.get("language_code") or language_code),
+            "model": "sarvam-dictate-v2",
+        }

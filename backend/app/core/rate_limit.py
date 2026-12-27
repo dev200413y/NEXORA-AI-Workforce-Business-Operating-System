@@ -39,6 +39,9 @@ _AI_PATHS = (
     "/api/v1/voice/ask",
     "/api/v1/voice/synthesize",
     "/api/v1/voice/transcribe",
+    "/api/v1/voice/translate",
+    "/api/v1/voice/triage",
+    "/api/v1/voice/dictate",
     "/api/v1/creator/generate",
 )
 

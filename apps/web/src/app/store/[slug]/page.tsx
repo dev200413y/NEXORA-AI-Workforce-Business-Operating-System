@@ -3,7 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Clock, Loader2, MapPin, PhoneCall, Store } from "lucide-react";
+import { AlertTriangle, Clock, Languages, Loader2, MapPin, PhoneCall, Store } from "lucide-react";
+
+const TRANSLATE_LANGS = [
+  { code: "en-IN", label: "English" },
+  { code: "hi-IN", label: "हिन्दी" },
+  { code: "ta-IN", label: "தமிழ்" },
+  { code: "te-IN", label: "తెలుగు" },
+  { code: "mr-IN", label: "मराठी" },
+  { code: "bn-IN", label: "বাংলা" },
+  { code: "gu-IN", label: "ગુજરાતી" },
+];
 import { formatInr } from "@/lib/api";
 
 const API_BASE =
@@ -45,6 +55,65 @@ export default function PublicStorefrontPage() {
   const [data, setData] = useState<StorefrontData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [langCode, setLangCode] = useState("en-IN");
+  const [translating, setTranslating] = useState(false);
+  const [translatedAlert, setTranslatedAlert] = useState<string | null>(null);
+  const [translatedNames, setTranslatedNames] = useState<Record<string, string>>({});
+
+  const handleTranslateStore = async (target: string) => {
+    setLangCode(target);
+    if (!data || target === "en-IN") {
+      setTranslatedAlert(null);
+      setTranslatedNames({});
+      return;
+    }
+    setTranslating(true);
+    try {
+      const alertText =
+        `Owner Alerts: ${data.low_stock_count} low-stock restock item(s) and ` +
+        `${data.expiring_count} batch expiry or clearance item(s) flagged live.`;
+      const productBatch = data.products.slice(0, 6).map((p) => p.name).join(" || ");
+      const [alertRes, prodRes] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/voice/translate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: alertText,
+            source_language_code: "en-IN",
+            target_language_code: target,
+          }),
+        }),
+        productBatch
+          ? fetch(`${API_BASE}/api/v1/voice/translate`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text: productBatch,
+                source_language_code: "en-IN",
+                target_language_code: target,
+              }),
+            })
+          : Promise.resolve(null),
+      ]);
+      if (alertRes.ok) {
+        const aj = (await alertRes.json()) as { translated_text?: string };
+        if (aj.translated_text) setTranslatedAlert(aj.translated_text);
+      }
+      if (prodRes && prodRes.ok) {
+        const pj = (await prodRes.json()) as { translated_text?: string };
+        const parts = (pj.translated_text || "").split("||").map((s) => s.trim());
+        const map: Record<string, string> = {};
+        data.products.slice(0, 6).forEach((p, i) => {
+          if (parts[i]) map[p.id] = parts[i];
+        });
+        setTranslatedNames(map);
+      }
+    } catch {
+      // Keep original English text cleanly on transient error.
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -133,12 +202,41 @@ export default function PublicStorefrontPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-6 space-y-6">
+        {/* 1-click Sarvam Mayura Translate bar */}
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#DEC0B8] bg-white px-3.5 py-2.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#973311]">
+            <Languages className="h-3.5 w-3.5" />
+            {translating ? "Translating (Mayura)…" : "Read in your language:"}
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {TRANSLATE_LANGS.map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                disabled={translating}
+                onClick={() => void handleTranslateStore(l.code)}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                  langCode === l.code
+                    ? "bg-[#973311] text-white"
+                    : "border border-[#DEC0B8] bg-[#FFF8F6] text-[#57423C] hover:border-[#973311]/50"
+                }`}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {(data.expiring_count > 0 || data.low_stock_count > 0) && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#9A5B13]/30 bg-[#FDEBD0]/50 px-4 py-3 text-xs text-[#6B3D08]">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Owner Alerts:</strong> {data.low_stock_count} low-stock restock item(s) •{" "}
-              {data.expiring_count} batch expiry / clearance item(s) flagged live.
+              {translatedAlert || (
+                <>
+                  <strong>Owner Alerts:</strong> {data.low_stock_count} low-stock restock item(s) •{" "}
+                  {data.expiring_count} batch expiry / clearance item(s) flagged live.
+                </>
+              )}
             </span>
           </div>
         )}
@@ -184,9 +282,9 @@ export default function PublicStorefrontPage() {
 
                 <h2
                   className="mt-3 text-base font-bold text-[#241916]"
-                  style={{ fontFamily: "var(--font-gelasio), serif" }}
+                  style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
                 >
-                  {p.name}
+                  {translatedNames[p.id] || p.name}
                 </h2>
                 <p
                   className="mt-1 text-[11px] text-[#8B716A]"
