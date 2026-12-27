@@ -373,7 +373,12 @@ export default function NexoraStudioPage() {
       "ta-IN",
       "te-IN",
     ];
-    const ttsLang = supported.includes(langCode) ? langCode : "en-IN";
+    const hasDevanagari = /[\u0900-\u097F]/.test(text);
+    const ttsLang = hasDevanagari
+      ? "hi-IN"
+      : supported.includes(langCode) && langCode !== "od-IN"
+        ? langCode
+        : "en-IN";
     const params = new URLSearchParams({
       text,
       language_code: ttsLang,

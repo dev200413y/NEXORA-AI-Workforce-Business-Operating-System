@@ -106,28 +106,67 @@ def _is_creating_bill(text: str) -> bool:
     return has_bill_word and create_word
 
 
-def _photo_purpose(text: str) -> str | None:
+def _normalize_photo_purpose(
+    raw: Any, prompt: str = ""
+) -> Literal["bill", "product", "general"] | None:
+    if isinstance(raw, str):
+        low = raw.strip().lower()
+        if any(k in low for k in ("bill", "invoice", "receipt", "parchi", "discount", "gst")):
+            return "bill"
+        if any(k in low for k in ("product", "packet", "mrp", "expir", "batch", "stock")):
+            return "product"
+        if low:
+            return "general"
+    return _photo_purpose(prompt) if prompt else None
+
+
+def _photo_purpose(text: str) -> Literal["bill", "product", "general"] | None:
     """Detect when user refers to a missing bill/product/general photo (NOT creating a bill)."""
     lower = text.lower()
     if _is_creating_bill(lower):
         return None
-    if any(
+    has_bill_ref = any(
+        k in lower for k in ("bill", "invoice", "receipt", "parchi", "बिल", "पर्ची")
+    )
+    if has_bill_ref and any(
         k in lower
         for k in (
-            "is bill",
-            "iss bill",
-            "bill mein",
-            "bill me",
-            "bill dekh",
-            "invoice dekh",
-            "receipt dekh",
-            "parchi dekh",
-            "kis rate",
-            "rate pe",
-            "rate kya",
-            "इस बिल",
-            "बिल में",
-            "पर्ची",
+            "dekh",
+            "de raha",
+            "de rahi",
+            "diya",
+            "diye",
+            "bata",
+            "padh",
+            "check",
+            "read",
+            "scan",
+            "discount",
+            "gst",
+            "rate",
+            "total",
+            "kitne",
+            "kitna",
+            "rupaye",
+            "pada",
+            "pda",
+            "hai",
+            "mein",
+            "me ",
+            "usme",
+            "isme",
+            "ispe",
+            "uspe",
+            "इस",
+            "उस",
+            "दे रहा",
+            "दिया",
+            "बता",
+            "देख",
+            "कितने",
+            "कितना",
+            "छूट",
+            "डिस्काउंट",
         )
     ):
         return "bill"
@@ -388,22 +427,30 @@ def _answer_with_web_lookup(
     prompt: str,
     language_code: str,
     history: list[dict[str, str]] | None = None,
+    has_photo: bool = False,
 ) -> tuple[dict[str, Any], str, str]:
     """Fetch real live web data (weather, FX, news, search) and answer naturally via Sarvam."""
     settings = get_settings()
     web = fetch_live_web_data(prompt)
+    missing_purpose = None if has_photo else _photo_purpose(prompt)
     reply = web.summary
     mode = "live_web_fallback"
     model_id = web.source_label
 
     if settings.sarvam_configured:
         sarvam = SarvamLLMAdapter(settings)
+        photo_note = (
+            " ALSO note that the user mentioned a bill/photo they haven't uploaded yet — "
+            "tell them you opened the camera below so they can snap or upload it."
+            if missing_purpose
+            else ""
+        )
         system = (
             "You are NEXORA, a sharp, warm voice assistant. "
-            "Answer the user's question in 1–2 crisp natural sentences (max 28 words) in the "
+            "Answer the user's question in 1–2 crisp natural sentences (max 32 words) in the "
             "EXACT language the user spoke (Hindi, Hinglish, English, Tamil, etc.) using ONLY "
             "the VERIFIED LIVE WEB DATA below. Never invent numbers or facts missing from the "
-            "data. If data says unavailable, say so honestly. Plain text only, no JSON."
+            f"data. If unavailable, say so honestly.{photo_note} Plain text only, no JSON."
         )
         messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
         for turn in (history or [])[-4:]:
@@ -438,7 +485,8 @@ def _answer_with_web_lookup(
             "is_action": False,
             "is_update": False,
             "should_prompt_login": False,
-            "needs_photo": False,
+            "needs_photo": bool(missing_purpose),
+            "photo_purpose": missing_purpose,
             "intent": "web_lookup",
             "source_label": web.source_label,
             "source_url": web.source_url,
@@ -488,16 +536,18 @@ def _plan_with_sarvam(
     history: list[dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], str, str]:
     settings = get_settings()
+    if detect_web_intent(prompt):
+        # Fetch live web data (+ open half-screen camera if user ALSO asked about a bill/photo).
+        return _answer_with_web_lookup(
+            prompt, language_code, history=history, has_photo=has_photo
+        )
     if not has_photo and _mentions_photo(prompt):
-        # Always catch missing photo deterministically so the AI asks immediately with zero lag!
+        # Catch missing photo deterministically so half-screen camera opens with zero lag.
         return (
             _heuristic_extract(prompt, current_form, has_photo=False),
             "live_guard" if settings.sarvam_configured else "demo_fallback",
             "photo-guard",
         )
-    if detect_web_intent(prompt):
-        # Fetch real live web data (weather, FX, news, search) — NEVER turn questions into tasks!
-        return _answer_with_web_lookup(prompt, language_code, history=history)
     if not settings.sarvam_configured:
         return (
             _heuristic_extract(prompt, current_form, has_photo=has_photo),
@@ -589,13 +639,18 @@ def _plan_with_sarvam(
             else:
                 resolved_intent = "chat"
                 bill_draft = None
+            needs_p = bool(parsed.get("needs_photo", False)) and not has_photo
             return (
                 {
                     "is_action": is_action,
                     "is_update": bool(parsed.get("is_update", False) and current_form),
                     "should_prompt_login": bool(parsed.get("should_prompt_login", False)),
-                    "needs_photo": bool(parsed.get("needs_photo", False)),
-                    "photo_purpose": parsed.get("photo_purpose"),
+                    "needs_photo": needs_p,
+                    "photo_purpose": (
+                        _normalize_photo_purpose(parsed.get("photo_purpose"), prompt)
+                        if needs_p
+                        else None
+                    ),
                     "intent": resolved_intent,
                     "bill_draft": bill_draft,
                     "title": sanitize_untrusted_text(str(raw_title))[:200],
@@ -610,6 +665,31 @@ def _plan_with_sarvam(
                         parsed.get("spoken_confirmation")
                         or (f"Saved: {raw_title}" if raw_title else "Ji, boliye.")
                     ),
+                },
+                "live_sarvam",
+                fast_model,
+            )
+        # If Sarvam replied in plain natural text instead of JSON, STILL use it honestly!
+        plain_text = content.strip()
+        if plain_text and not plain_text.startswith("{"):
+            return (
+                {
+                    "is_action": False,
+                    "is_update": False,
+                    "should_prompt_login": False,
+                    "needs_photo": False,
+                    "photo_purpose": None,
+                    "intent": "chat",
+                    "bill_draft": None,
+                    "title": "",
+                    "task_type": "task",
+                    "due_label": "Today",
+                    "priority": "medium",
+                    "contact_hint": None,
+                    "email_to": None,
+                    "email_subject": None,
+                    "email_body": None,
+                    "spoken_confirmation": sanitize_untrusted_text(plain_text)[:400],
                 },
                 "live_sarvam",
                 fast_model,
@@ -963,7 +1043,9 @@ def extract_text_to_form(
         is_update=bool(extracted.get("is_update", False)),
         should_prompt_login=bool(extracted.get("should_prompt_login", False)),
         needs_photo=bool(extracted.get("needs_photo", False)),
-        photo_purpose=extracted.get("photo_purpose"),
+        photo_purpose=_normalize_photo_purpose(extracted.get("photo_purpose"))
+        if extracted.get("needs_photo")
+        else None,
         intent=(
             "web_lookup"
             if extracted.get("intent") == "web_lookup"
@@ -1044,7 +1126,9 @@ async def extract_voice_to_form(
         is_update=bool(extracted.get("is_update", False)),
         should_prompt_login=bool(extracted.get("should_prompt_login", False)),
         needs_photo=bool(extracted.get("needs_photo", False)),
-        photo_purpose=extracted.get("photo_purpose"),
+        photo_purpose=_normalize_photo_purpose(extracted.get("photo_purpose"))
+        if extracted.get("needs_photo")
+        else None,
         intent=(
             "web_lookup"
             if extracted.get("intent") == "web_lookup"
