@@ -35,6 +35,7 @@ _AI_PATHS = (
     "/api/v1/studio/extract",
     "/api/v1/studio/commit",
     "/api/v1/studio/analyze-image",
+    "/api/v1/studio/live-video-turn",
     "/api/v1/inventory/scan-product",
     "/api/v1/finance/parse-invoice",
     "/api/v1/voice/ask",

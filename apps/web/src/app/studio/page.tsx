@@ -17,12 +17,17 @@ import {
   Send,
   Square,
   UserCheck,
+  Video,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { HalfScreenCameraSheet } from "@/components/half-screen-camera-sheet";
+import {
+  LiveVideoCallModal,
+  type LiveVideoTurnResult,
+} from "@/components/live-video-call-modal";
 import { StudioBillCard, type StudioBillData } from "@/components/studio-bill-card";
 import { StudioLoginModal } from "@/components/studio-login-modal";
 import { StudioStoreArtifact } from "@/components/studio-store-artifact";
@@ -139,8 +144,9 @@ export default function NexoraStudioPage() {
   const [tasksDrawerOpen, setTasksDrawerOpen] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  // Non-blocking half-screen Camera & Upload sheet
+  // Non-blocking half-screen Camera & Upload sheet + Gemini Live-style video call
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [videoCallOpen, setVideoCallOpen] = useState(false);
   const [cameraPurpose, setCameraPurpose] = useState<"bill" | "product" | "general" | null>(null);
   const [pendingPhotoQuestion, setPendingPhotoQuestion] = useState("");
   const [analyzingImage, setAnalyzingImage] = useState(false);
@@ -1352,6 +1358,19 @@ export default function NexoraStudioPage() {
             ) : null}
             <button
               type="button"
+              onClick={() => {
+                endLiveCall();
+                setCameraOpen(false);
+                setVideoCallOpen(true);
+              }}
+              aria-label="Start live video call"
+              title="Live Video Call (Gemini Live-style with Sarvam gemma4)"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E1F3FF] text-[#0E7C90] transition hover:bg-[#CBEBFF] active:scale-95"
+            >
+              <Video className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => void handleOrbClick()}
               aria-label={liveCallActive ? "Stop or interrupt voice" : "Start live voice call"}
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 ${
@@ -1380,6 +1399,37 @@ export default function NexoraStudioPage() {
           </p>
         </div>
       </div>
+
+      {/* Gemini Live-style Full-Screen Video Call (Saaras v4 + gemma4 Vision + Bulbul v4-flash) */}
+      <LiveVideoCallModal
+        open={videoCallOpen}
+        languageCode={selectedLang.code}
+        history={chatHistoryRef.current}
+        onClose={() => setVideoCallOpen(false)}
+        onTurnResult={(res: LiveVideoTurnResult) => {
+          const prodScan: ScannedProductDraft | undefined =
+            res.kind === "product" && res.product
+              ? { ...res.product, model: res.model, latency_ms: res.latency_ms }
+              : undefined;
+          pushTurn(
+            { text: res.transcript, imageUrl: res.frameUrl },
+            {
+              text: res.summary,
+              badge:
+                res.kind === "bill"
+                  ? "Live Video · Bill"
+                  : res.kind === "product"
+                    ? "Live Video · Product"
+                    : "Live Video · gemma4",
+              model: res.model,
+              latencyMs: res.latency_ms,
+              bill: res.kind === "bill" && res.bill ? { mode: "scanned", data: res.bill } : undefined,
+              productScan: prodScan,
+              scanPreviewUrl: res.frameUrl,
+            }
+          );
+        }}
+      />
 
       {/* Non-blocking Half-Screen Camera & Upload Sheet */}
       <HalfScreenCameraSheet

@@ -1513,6 +1513,140 @@ async def analyze_studio_image(
     )
 
 
+@router.post("/live-video-turn")
+async def live_video_turn(
+    audio: UploadFile = File(...),
+    image: UploadFile = File(...),
+    language_code: str = Form(default="unknown"),
+    history: str = Form(default=""),
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Gemini Live-style turn: audio + live camera frame -> Saaras v4 -> gemma4 Vision."""
+    started = time.perf_counter()
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        raise NexoraError(
+            "Sarvam Live Video needs SARVAM_API_KEY configured.",
+            status_code=503,
+            code="integration_not_configured",
+        )
+
+    audio_bytes = await audio.read()
+    image_bytes = await image.read()
+    if not image_bytes:
+        raise NexoraError("Camera frame is empty.", status_code=400, code="empty_image")
+    if len(image_bytes) > 6 * 1024 * 1024:
+        raise NexoraError("Camera frame exceeds 6 MB limit.", status_code=413)
+
+    transcript = ""
+    detected_lang = language_code if language_code != "unknown" else "en-IN"
+    if audio_bytes and len(audio_bytes) >= 800:
+        stt_res = SarvamSTTAdapter(settings).transcribe(
+            audio_bytes=audio_bytes,
+            filename=audio.filename or "live.webm",
+            content_type=audio.content_type or "audio/webm",
+            language_code=language_code,
+            mode="codemix",
+        )
+        transcript = str(stt_res.get("transcript") or "").strip()
+        detected_lang = str(stt_res.get("language_code") or detected_lang)
+
+    # Guard against short Hindi clips being mis-detected as Odia.
+    if transcript and any("\u0900" <= ch <= "\u097f" for ch in transcript):
+        detected_lang = "hi-IN"
+    elif detected_lang == "od-IN":
+        detected_lang = "en-IN"
+
+    img_ct = (image.content_type or "image/jpeg").split(";", 1)[0].strip().lower()
+    if img_ct not in _ALLOWED_IMAGE_TYPES:
+        img_ct = "image/jpeg"
+    data_uri = f"data:{img_ct};base64,{base64.b64encode(image_bytes).decode('utf-8')}"
+
+    parsed_history = _parse_history(history)
+    hist_lines = "\n".join(
+        f"{t['role']}: {t['content']}" for t in parsed_history[-4:]
+    )
+    user_q = (
+        sanitize_untrusted_text(transcript)
+        if transcript
+        else "Briefly describe what you see in front of the camera right now."
+    )
+    prompt = (
+        "You are NEXORA on a LIVE video call with an Indian user looking through their camera. "
+        "Be warm, sharp, honest, and concise — reply in 1–2 short natural spoken sentences "
+        "(max 28 words) in the EXACT language the user spoke (Hindi/Hinglish if Hindi/Hinglish, "
+        "else clear simple English). NEVER invent details, prices, dates, or objects not visible!\n"
+        f"{f'Recent call context:{chr(10)}{hist_lines}{chr(10)}' if hist_lines else ''}"
+        f"User just said: '{user_q}'\n"
+        "Return ONE STRICT JSON object with exact keys:\n"
+        "- kind: 'bill' (invoice/receipt/parchi), 'product' (retail packet/label/bottle), "
+        "or 'general'\n"
+        "- summary: crisp spoken reply answering the question directly\n"
+        "- bill: if kind=='bill', {supplier, invoice_no, date, items: [{name, qty, rate_inr, "
+        "total_inr}], subtotal_inr, tax_inr, total_inr}; else null\n"
+        "- product: if kind=='product', {name, brand, category, mrp_inr, unit, mfg_date, "
+        "expiry_date, batch_no, confidence_note}; else null\n"
+        "Return ONLY valid JSON."
+    )
+    raw = SarvamLLMAdapter(settings).chat_completions(
+        model="gemma4",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": data_uri}},
+                ],
+            }
+        ],
+        temperature=0.2,
+        timeout_seconds=35.0,
+    )
+    content = str(((raw.get("choices") or [{}])[0].get("message") or {}).get("content", ""))
+    parsed = _extract_json(content) or {}
+    raw_kind = str(parsed.get("kind") or "general").lower()
+    if raw_kind == "bill":
+        kind_val: Literal["bill", "product", "general"] = "bill"
+    elif raw_kind == "product":
+        kind_val = "product"
+    else:
+        kind_val = "general"
+
+    bill = (
+        parsed.get("bill")
+        if kind_val == "bill" and isinstance(parsed.get("bill"), dict)
+        else None
+    )
+    product = (
+        parsed.get("product")
+        if kind_val == "product" and isinstance(parsed.get("product"), dict)
+        else None
+    )
+    summary = str(parsed.get("summary") or content.strip()[:220] or "Main dekh rahi hoon — boliye!")
+    latency_ms = int((time.perf_counter() - started) * 1000)
+
+    WorkspaceRepository(db, ctx.workspace.id).record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="studio.live_video_turn",
+        entity_type="video_frame",
+        entity_id="gemma4",
+        metadata={"kind": kind_val, "latency_ms": latency_ms, "has_speech": bool(transcript)},
+    )
+    db.commit()
+
+    return {
+        "transcript": transcript or "Look at camera",
+        "detected_language": detected_lang,
+        "kind": kind_val,
+        "model": "gemma4",
+        "summary": summary,
+        "bill": bill,
+        "product": product,
+        "latency_ms": latency_ms,
+    }
+
+
 @router.post("/commit", response_model=StudioCaptureResponse, status_code=201)
 def commit_smart_form(
     payload: StudioCommitRequest,
