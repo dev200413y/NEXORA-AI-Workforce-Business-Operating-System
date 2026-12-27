@@ -1190,7 +1190,7 @@ def _dispatch_studio_turn(
             prompt=prompt,
             workspace_name=ctx.workspace.name,
             shop_phone=ctx.workspace.shop_phone,
-            preferred_model="glm5.3",
+            preferred_model="glm5.3-flash",
         )
         cfg = upsert_store_config(
             db,

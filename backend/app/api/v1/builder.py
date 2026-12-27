@@ -77,7 +77,7 @@ def generate_store_with_glm(
     prompt: str,
     workspace_name: str,
     shop_phone: str | None,
-    preferred_model: str = "glm5.3",
+    preferred_model: str = "glm5.3-flash",
 ) -> tuple[dict[str, Any], str, int]:
     """Generate a structured storefront theme & copy via Sarvam Token Factory glm5.3."""
     settings = get_settings()
@@ -124,7 +124,9 @@ def generate_store_with_glm(
     )
     adapter = SarvamLLMAdapter(settings)
     started = time.perf_counter()
-    chosen_model = preferred_model if preferred_model in ("glm5.3", "glm5.3-flash") else "glm5.3"
+    chosen_model = (
+        preferred_model if preferred_model in ("glm5.3", "glm5.3-flash") else "glm5.3-flash"
+    )
     candidates = [chosen_model, "glm5.3-flash" if chosen_model == "glm5.3" else "glm5.3"]
     for mod in candidates:
         try:
