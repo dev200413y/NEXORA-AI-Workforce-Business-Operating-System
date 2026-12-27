@@ -8,7 +8,7 @@ from app.models.finance import Invoice, InvoiceItem
 from app.models.governance import AgentWorkLedger, Approval, AuditLog, Integration
 from app.models.tasks import ActionTask
 from app.models.tenancy import Organization, User, Workspace, WorkspaceMember
-from app.models.vyapar import KhataEntry, StoreConfig
+from app.models.vyapar import KhataEntry, KnowledgeChunk, KnowledgeDoc, StoreConfig
 
 __all__ = [
     "ActionTask",
@@ -26,6 +26,8 @@ __all__ = [
     "Invoice",
     "InvoiceItem",
     "KhataEntry",
+    "KnowledgeChunk",
+    "KnowledgeDoc",
     "Lead",
     "Message",
     "Organization",

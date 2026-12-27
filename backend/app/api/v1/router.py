@@ -15,6 +15,7 @@ from app.api.v1 import (
     finance,
     integrations,
     inventory,
+    knowledge,
     overview,
     samvaad,
     studio,
@@ -38,3 +39,4 @@ api_v1_router.include_router(samvaad.router)
 api_v1_router.include_router(cowork.router)
 api_v1_router.include_router(builder.router)
 api_v1_router.include_router(vyapar.router)
+api_v1_router.include_router(knowledge.router)

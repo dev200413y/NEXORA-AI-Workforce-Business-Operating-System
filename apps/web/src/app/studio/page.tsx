@@ -153,6 +153,34 @@ export default function NexoraStudioPage() {
 
   const [savingDraftId, setSavingDraftId] = useState<string | null>(null);
   const [activeDraft, setActiveDraft] = useState<InlineActionDraft | null>(null);
+  const FREE_GUEST_TURNS = 10;
+  const [guestTurnsUsed, setGuestTurnsUsed] = useState(0);
+
+  useEffect(() => {
+    try {
+      const raw = Number(window.localStorage.getItem("nexora_guest_turns") || "0");
+      if (Number.isFinite(raw) && raw > 0) setGuestTurnsUsed(raw);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const checkGuestLimit = (): boolean => {
+    if (!activeWorkspace?.is_demo) return true;
+    if (guestTurnsUsed >= FREE_GUEST_TURNS) {
+      setShowLoginModal(true);
+      setError("Free explore limit reached — sign in to continue with unlimited workspace access.");
+      return false;
+    }
+    const next = guestTurnsUsed + 1;
+    setGuestTurnsUsed(next);
+    try {
+      window.localStorage.setItem("nexora_guest_turns", String(next));
+    } catch {
+      // Ignore storage errors
+    }
+    return true;
+  };
 
   // Refs prevent stale closures inside continuous live voice loops
   const selectedLangRef = useRef(selectedLang);
@@ -502,6 +530,10 @@ export default function NexoraStudioPage() {
       setOrbState("idle");
       return;
     }
+    if (!checkGuestLimit()) {
+      resumeCallOrIdle();
+      return;
+    }
     setOrbState("thinking");
     setError(null);
     try {
@@ -748,6 +780,7 @@ export default function NexoraStudioPage() {
       }
     }
     setTextInput("");
+    if (!checkGuestLimit()) return;
     setOrbState("thinking");
     setError(null);
     try {
@@ -980,8 +1013,18 @@ export default function NexoraStudioPage() {
             href="/vyapar"
             className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1.5 text-[11px] text-[#0E7C90] hover:bg-[#E1F3FF] sm:inline-flex"
           >
-            Vyapar <ArrowUpRight className="h-3 w-3" />
+            Admin Access <ArrowUpRight className="h-3 w-3" />
           </Link>
+          {activeWorkspace?.is_demo && (
+            <button
+              type="button"
+              onClick={() => setShowLoginModal(true)}
+              className="hidden rounded-full border border-[#D94E2A]/30 bg-[#FFF1ED] px-2.5 py-1 text-[10px] font-bold text-[#973311] hover:bg-[#FFE4DD] md:inline-flex"
+              title="Free guest explore limit — sign in for full access"
+            >
+              {Math.max(0, FREE_GUEST_TURNS - guestTurnsUsed)} free left · Sign in
+            </button>
+          )}
           <Link
             href="/store/kaveri-retail-demo"
             className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-[#FFF1ED] px-3 py-1.5 text-[11px] text-[#973311] sm:inline-flex"
@@ -1019,11 +1062,11 @@ export default function NexoraStudioPage() {
                   className="text-2xl font-extrabold tracking-tight text-[#141110] sm:text-3xl"
                   style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
                 >
-                  Boliye — kya kaam hai?
+                  NEXORA — How can we help you?
                 </h1>
                 <p className="mx-auto max-w-md text-xs text-[#6F5A53] sm:text-sm">
-                  One voice &amp; camera workspace: scan bills for rates, make GST bills by voice,
-                  schedule tasks &amp; email drafts, or search live web.
+                  Speak, snap, or video-call in 11 languages — build stores, scan bills, draft
+                  emails, search live web, or manage tasks.
                 </p>
               </div>
               <div className="grid w-full max-w-xl gap-2 sm:grid-cols-2">
@@ -1243,8 +1286,8 @@ export default function NexoraStudioPage() {
                       className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#1B6E43]/30 bg-[#DDF3E4] px-3.5 py-1 text-[11px] font-bold text-[#0F472A]"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Khata: {msg.khataSaved.party_name} · ₹{msg.khataSaved.amount_inr} (
-                      {msg.khataSaved.entry_type.replace("_", " ")}) → View Ledger
+                      Ledger: {msg.khataSaved.party_name} · ₹{msg.khataSaved.amount_inr} (
+                      {msg.khataSaved.entry_type.replace("_", " ")}) → Admin Access
                     </Link>
                   )}
 
@@ -1519,8 +1562,8 @@ export default function NexoraStudioPage() {
               <Link href="/approvals" className="text-[#973311] hover:underline">
                 Approvals →
               </Link>
-              <Link href="/finance" className="text-[#0E7C90] hover:underline">
-                Invoices →
+              <Link href="/knowledge" className="text-[#0E7C90] hover:underline">
+                Knowledge →
               </Link>
             </div>
           </div>

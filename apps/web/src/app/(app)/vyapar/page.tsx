@@ -101,7 +101,7 @@ export default function VyaparMiniAppPage() {
       setStorePath(sRes.storefront_path);
       setStoreConfig(sRes.store_config);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load Vyapar workspace.");
+      setError(err instanceof ApiError ? err.message : "Could not load Admin Access workspace.");
     } finally {
       setLoading(false);
     }
@@ -190,18 +190,22 @@ export default function VyaparMiniAppPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[var(--primary)]">
-            Vyapar-Lite Mini-App
+            Admin Access
           </p>
           <h1
             className="text-2xl font-extrabold tracking-tight"
             style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
           >
-            Billing, GST, Khata &amp; AI Store Builder
+            Billing, GST, Party Ledger &amp; Store Builder
           </h1>
           <p className="text-sm text-[var(--muted)]">
-            Connected live to your workspace invoices, scanned supplier bills, products &amp;{" "}
+            Manage invoices, dues, taxes, and your{" "}
             <Link href={storePath} className="font-bold text-[var(--primary)] hover:underline">
-              public storefront
+              live storefront
+            </Link>{" "}
+            — or upload company docs in{" "}
+            <Link href="/knowledge" className="font-bold text-[var(--primary)] hover:underline">
+              Knowledge Base
             </Link>
             .
           </p>
@@ -255,7 +259,7 @@ export default function VyaparMiniAppPage() {
 
       {loading ? (
         <div className="flex items-center gap-2 py-12 text-sm text-[var(--muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading Vyapar data…
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading Admin Access…
         </div>
       ) : tab === "tax" && tax ? (
         <div className="space-y-5">

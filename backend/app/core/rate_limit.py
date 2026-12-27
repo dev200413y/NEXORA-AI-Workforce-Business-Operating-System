@@ -49,6 +49,8 @@ _AI_PATHS = (
     "/api/v1/cowork/setup",
     "/api/v1/cowork/message",
     "/api/v1/builder/generate-store",
+    "/api/v1/knowledge/upload",
+    "/api/v1/knowledge/paste",
     "/api/v1/creator/generate",
 )
 

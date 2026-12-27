@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpenText,
   Bot,
   Briefcase,
   Headphones,
@@ -32,6 +33,8 @@ import { LoadingPanel } from "@/components/state-panels";
 const NAV_ITEMS = [
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/ask", label: "Ask NEXORA", icon: Sparkles },
+  { href: "/vyapar", label: "Admin Access", icon: Receipt },
+  { href: "/knowledge", label: "Knowledge Base", icon: BookOpenText },
   { href: "/workforce", label: "AI Workforce", icon: Bot },
   { href: "/inbox", label: "Unified Inbox", icon: Inbox },
   { href: "/voice", label: "Voice & Calls", icon: PhoneCall },
@@ -219,6 +222,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
+        {activeWorkspace.is_demo && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D94E2A]/25 bg-[#FFF1ED] px-4 py-2 text-xs text-[#7A2A12] dark:bg-[#2B1813] dark:text-[#FFD6C9] lg:px-6">
+            <span>
+              <strong>Explore mode</strong> — sample workspace with free limits so you can look
+              around. Sign in to save your own company docs, billing &amp; live store.
+            </span>
+            <Link
+              href="/login"
+              className="rounded-full bg-[#D94E2A] px-3.5 py-1 text-[11px] font-bold text-white hover:bg-[#C2411F]"
+            >
+              Sign in / Create workspace
+            </Link>
+          </div>
+        )}
         <main className="flex-1 p-4 lg:p-6">{children}</main>
       </div>
     </div>

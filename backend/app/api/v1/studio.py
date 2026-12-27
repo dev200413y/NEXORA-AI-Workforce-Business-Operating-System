@@ -25,6 +25,7 @@ from app.api.v1.builder import (
     serialize_store_config,
     upsert_store_config,
 )
+from app.api.v1.knowledge import retrieve_knowledge
 from app.api.v1.vyapar import KhataCreateIn, record_khata_entry
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -693,6 +694,7 @@ def _plan_with_sarvam(
     current_form: dict[str, Any] | None = None,
     has_photo: bool = False,
     history: list[dict[str, str]] | None = None,
+    kb_context: str = "",
 ) -> tuple[dict[str, Any], str, str]:
     settings = get_settings()
     if detect_web_intent(prompt):
@@ -722,12 +724,24 @@ def _plan_with_sarvam(
             f"{json.dumps(current_form, ensure_ascii=False)}\n"
         )
 
+    kb_block = (
+        f"\nWORKSPACE KNOWLEDGE BASE (use these exact facts when answering):\n{kb_context}\n"
+        if kb_context
+        else ""
+    )
+    identity_line = (
+        "You are NEXORA — an AI assistant for startups, e-commerce sellers, small teams & "
+        "retailers. Introduce yourself simply as NEXORA (never mention any sample/demo shop "
+        "name unless the user brings it up). "
+        if workspace_name == "NEXORA"
+        else f"You are NEXORA, a warm, sharp multilingual AI assistant for '{workspace_name}' "
+        "(startups, e-commerce sellers, small teams & retailers). "
+    )
     sarvam = SarvamLLMAdapter(settings)
     system = (
-        f"You are NEXORA, a warm, sharp, genuinely helpful multilingual AI voice companion "
-        f"for workspace '{workspace_name}' "
-        "(startups, e-commerce sellers, small teams & retailers). "
+        f"{identity_line}"
         f"{existing_block}"
+        f"{kb_block}"
         "Have a real, natural conversation — REMEMBER prior messages in the thread! "
         "If speech-to-text has a small typo (e.g. 'wilt website' -> 'build website'), infer the "
         "obvious intent gracefully instead of saying you didn't catch it! "
@@ -1235,13 +1249,20 @@ def _dispatch_studio_turn(
         if khata_res is not None:
             return khata_res
 
+    kb_hits = retrieve_knowledge(db, workspace_id=ctx.workspace.id, query=prompt, limit=3)
+    kb_context = "\n".join(
+        f"- [{h['doc_code']}] {h['title']}: {h['content']}" for h in kb_hits
+    )
+    # Never hardcode a sample store name for free Explore Mode guests!
+    display_brand = "NEXORA" if ctx.workspace.is_demo else ctx.workspace.name
     return _plan_with_sarvam(
         prompt,
-        ctx.workspace.name,
+        display_brand,
         language_code,
         current_form=current_form,
         has_photo=has_photo,
         history=history,
+        kb_context=kb_context,
     )
 
 
