@@ -561,6 +561,9 @@ class StudioExtractResponse(BaseModel):
     is_update: bool = False
     should_prompt_login: bool = False
     needs_photo: bool = False
+    intent: Literal["action", "web_lookup", "chat"] = "action"
+    source_label: str | None = None
+    source_url: str | None = None
     title: str
     task_type: Literal["task", "follow_up", "reminder", "gmail_draft"]
     due_label: str

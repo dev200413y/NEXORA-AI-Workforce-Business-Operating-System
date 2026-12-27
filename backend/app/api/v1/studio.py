@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.sarvam import SarvamLLMAdapter, SarvamSTTAdapter, SarvamTTSAdapter
 from app.agents.tools import sanitize_untrusted_text
+from app.agents.web_lookup import detect_web_intent, fetch_live_web_data
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.deps import TenantContext, get_tenant_context
@@ -206,11 +207,62 @@ def _heuristic_extract(
 
     email_match = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", prompt)
     email_to = email_match.group(0) if email_match else None
+    action_words = (
+        "remind",
+        "reminder",
+        "task",
+        "follow up",
+        "follow-up",
+        "followup",
+        "schedule",
+        "meeting",
+        "email",
+        "gmail",
+        "mail",
+        "draft",
+        "call ",
+        "yaad",
+        "book ",
+        "set ",
+        "add ",
+        "create ",
+        "kar do",
+        "kardo",
+        "banao",
+        "bhejna",
+    )
+    is_real_action = bool(email_to) or (
+        len(prompt.strip()) >= 8 and any(w in lower for w in action_words)
+    )
+    if not is_real_action:
+        return {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": wants_login,
+            "intent": "chat",
+            "source_label": None,
+            "source_url": None,
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "contact_hint": None,
+            "email_to": None,
+            "email_subject": None,
+            "email_body": None,
+            "spoken_confirmation": (
+                "Ji boliye! Koi kaam schedule karna hai, ya kuch live search karun?"
+            ),
+        }
+
     title = sanitize_untrusted_text(prompt)[:110]
     return {
         "is_action": True,
         "is_update": False,
         "should_prompt_login": wants_login,
+        "intent": "action",
+        "source_label": None,
+        "source_url": None,
         "title": title,
         "task_type": task_type,
         "due_label": due_label,
@@ -227,6 +279,79 @@ def _heuristic_extract(
             f"Done. I saved this as a {task_type.replace('_', ' ')} for {due_label}."
         ),
     }
+
+
+def _answer_with_web_lookup(
+    prompt: str,
+    language_code: str,
+    history: list[dict[str, str]] | None = None,
+) -> tuple[dict[str, Any], str, str]:
+    """Fetch real live web data (weather, FX, news, search) and answer naturally via Sarvam."""
+    settings = get_settings()
+    web = fetch_live_web_data(prompt)
+    reply = web.summary
+    mode = "live_web_fallback"
+    model_id = web.source_label
+
+    if settings.sarvam_configured:
+        sarvam = SarvamLLMAdapter(settings)
+        system = (
+            "You are NEXORA, a sharp, warm voice assistant. "
+            "Answer the user's question in 1–2 crisp natural sentences (max 28 words) in the "
+            "EXACT language the user spoke (Hindi, Hinglish, English, Tamil, etc.) using ONLY "
+            "the VERIFIED LIVE WEB DATA below. Never invent numbers or facts missing from the "
+            "data. If data says unavailable, say so honestly. Plain text only, no JSON."
+        )
+        messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
+        for turn in (history or [])[-4:]:
+            messages.append({"role": turn["role"], "content": turn["content"]})
+        messages.append(
+            {
+                "role": "user",
+                "content": (
+                    f"[{language_code}] Question: {sanitize_untrusted_text(prompt)}\n"
+                    f"VERIFIED LIVE WEB DATA ({web.source_label}): {web.summary}"
+                ),
+            }
+        )
+        try:
+            raw = sarvam.chat_completions(
+                messages=messages,
+                temperature=0.2,
+                model="sarvam-105b-conversations",
+            )
+            text = str(
+                ((raw.get("choices") or [{}])[0].get("message") or {}).get("content", "")
+            ).strip()
+            if text:
+                reply = text
+                mode = "live_sarvam"
+                model_id = "sarvam-105b-conversations + live-web"
+        except NexoraError:
+            pass
+
+    return (
+        {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": False,
+            "intent": "web_lookup",
+            "source_label": web.source_label,
+            "source_url": web.source_url,
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "contact_hint": None,
+            "email_to": None,
+            "email_subject": None,
+            "email_body": None,
+            "spoken_confirmation": reply,
+        },
+        mode,
+        model_id,
+    )
 
 
 def _parse_history(raw: str | list[dict[str, str]] | None) -> list[dict[str, str]]:
@@ -267,6 +392,9 @@ def _plan_with_sarvam(
             "live_guard" if settings.sarvam_configured else "demo_fallback",
             "photo-guard",
         )
+    if detect_web_intent(prompt):
+        # Fetch real live web data (weather, FX, news, search) — NEVER turn questions into tasks!
+        return _answer_with_web_lookup(prompt, language_code, history=history)
     if not settings.sarvam_configured:
         return (
             _heuristic_extract(prompt, current_form, has_photo=has_photo),
@@ -713,6 +841,13 @@ def extract_text_to_form(
         is_update=bool(extracted.get("is_update", False)),
         should_prompt_login=bool(extracted.get("should_prompt_login", False)),
         needs_photo=bool(extracted.get("needs_photo", False)),
+        intent=(
+            "web_lookup"
+            if extracted.get("intent") == "web_lookup"
+            else ("action" if extracted.get("is_action", True) else "chat")
+        ),
+        source_label=extracted.get("source_label"),
+        source_url=extracted.get("source_url"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],
@@ -781,6 +916,13 @@ async def extract_voice_to_form(
         is_update=bool(extracted.get("is_update", False)),
         should_prompt_login=bool(extracted.get("should_prompt_login", False)),
         needs_photo=bool(extracted.get("needs_photo", False)),
+        intent=(
+            "web_lookup"
+            if extracted.get("intent") == "web_lookup"
+            else ("action" if extracted.get("is_action", True) else "chat")
+        ),
+        source_label=extracted.get("source_label"),
+        source_url=extracted.get("source_url"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],

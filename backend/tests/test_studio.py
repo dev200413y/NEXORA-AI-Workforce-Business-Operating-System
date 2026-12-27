@@ -169,5 +169,41 @@ def test_studio_in_place_update_and_auth_providers(
         assert np_body["needs_photo"] is True
         assert np_body["is_action"] is False
         assert "photo" in np_body["spoken_confirmation"].lower()
+
+        # Casual Hindi greeting in fallback mode must NEVER turn into a Task!
+        casual = client.post(
+            "/api/v1/studio/extract",
+            json={"prompt": "हस जी।", "language_code": "hi-IN"},
+            headers=_auth(retail),
+        )
+        assert casual.status_code == 200
+        assert casual.json()["is_action"] is False
+        assert casual.json()["intent"] == "chat"
+        assert casual.json()["title"] == ""
+
+        # Live web lookup routes weather/search questions away from Smart Action Form.
+        from app.agents.web_lookup import WebLookupResult
+
+        monkeypatch.setattr(
+            "app.api.v1.studio.fetch_live_web_data",
+            lambda q: WebLookupResult(
+                kind="weather",
+                summary="Live weather in Delhi, India: 20.2°C, mainly clear, humidity 76%.",
+                source_label="Open-Meteo · Delhi",
+                source_url="https://open-meteo.com/",
+            ),
+        )
+        weather = client.post(
+            "/api/v1/studio/extract",
+            json={"prompt": "Delhi mein temperature kitna hai?", "language_code": "hi-IN"},
+            headers=_auth(retail),
+        )
+        assert weather.status_code == 200
+        wb = weather.json()
+        assert wb["intent"] == "web_lookup"
+        assert wb["is_action"] is False
+        assert wb["title"] == ""
+        assert "20.2" in wb["spoken_confirmation"]
+        assert wb["source_url"] == "https://open-meteo.com/"
     finally:
         config_module.get_settings.cache_clear()

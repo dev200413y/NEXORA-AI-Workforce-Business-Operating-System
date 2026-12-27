@@ -423,6 +423,9 @@ export interface StudioExtractResponse {
   is_update?: boolean;
   should_prompt_login?: boolean;
   needs_photo?: boolean;
+  intent?: "action" | "web_lookup" | "chat";
+  source_label?: string | null;
+  source_url?: string | null;
   title: string;
   task_type: "task" | "follow_up" | "reminder" | "gmail_draft";
   due_label: string;

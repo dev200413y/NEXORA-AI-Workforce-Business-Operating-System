@@ -110,6 +110,8 @@ export default function NexoraStudioPage() {
       imageUrl?: string;
       scanPreviewUrl?: string;
       scan?: ScannedProductDraft;
+      sourceLabel?: string | null;
+      sourceUrl?: string | null;
     }>
   >([]);
   const [scanningPhoto, setScanningPhoto] = useState(false);
@@ -132,6 +134,8 @@ export default function NexoraStudioPage() {
       needsPhoto?: boolean;
       imageUrl?: string;
       scan?: ScannedProductDraft;
+      sourceLabel?: string | null;
+      sourceUrl?: string | null;
     }
   ) => {
     chatHistoryRef.current = [
@@ -547,17 +551,21 @@ export default function NexoraStudioPage() {
       setTextInput(data.is_action === false ? "" : data.transcript);
       setLastConfirmation(data.spoken_confirmation);
       const stepLabel =
-        data.is_action === false
-          ? "Replied naturally"
-          : data.is_update
-            ? "Updated in place"
-            : "Form auto-filled";
+        data.intent === "web_lookup"
+          ? "Live web lookup"
+          : data.is_action === false
+            ? "Replied naturally"
+            : data.is_update
+              ? "Updated in place"
+              : "Form auto-filled";
       const stepDetail =
-        data.is_action === false
-          ? `${data.model_id} conversational turn (${data.latency_ms} ms) — form untouched.`
-          : data.is_update
-            ? `${data.model_id} updated ${changed.length ? changed.join(", ") : "details"} in ${data.latency_ms} ms.`
-            : `${data.model_id} filled ${data.task_type.replace("_", " ")} in ${data.latency_ms} ms.`;
+        data.intent === "web_lookup"
+          ? `${data.source_label || "Live Web"} → ${data.model_id} (${data.latency_ms} ms) — form untouched.`
+          : data.is_action === false
+            ? `${data.model_id} conversational turn (${data.latency_ms} ms) — form untouched.`
+            : data.is_update
+              ? `${data.model_id} updated ${changed.length ? changed.join(", ") : "details"} in ${data.latency_ms} ms.`
+              : `${data.model_id} filled ${data.task_type.replace("_", " ")} in ${data.latency_ms} ms.`;
       setReceipt([
         {
           step: "Heard",
@@ -573,16 +581,20 @@ export default function NexoraStudioPage() {
       pushChatTurn(data.transcript, data.spoken_confirmation, {
         badge: data.needs_photo
           ? "Photo needed"
-          : data.is_action === false
-            ? "Reply"
-            : data.is_update
-              ? changed.length
-                ? `Updated: ${changed.join(", ")}`
-                : "Updated"
-              : "Form filled",
+          : data.intent === "web_lookup"
+            ? data.source_label || "Live web"
+            : data.is_action === false
+              ? "Reply"
+              : data.is_update
+                ? changed.length
+                  ? `Updated: ${changed.join(", ")}`
+                  : "Updated"
+                : "Form filled",
         latencyMs: data.latency_ms,
         showFormLink: data.is_action !== false && !data.needs_photo,
         needsPhoto: Boolean(data.needs_photo),
+        sourceLabel: data.source_label,
+        sourceUrl: data.source_url,
       });
       if (data.should_prompt_login) {
         setShowLoginModal(true);
@@ -834,6 +846,7 @@ export default function NexoraStudioPage() {
         }),
       });
       const changed = animateAutoFill(data, "text");
+      setLastConfirmation(data.spoken_confirmation);
       setReceipt([
         {
           step: "Heard",
@@ -841,26 +854,42 @@ export default function NexoraStudioPage() {
           detail: `Text (${data.detected_language}): "${data.transcript}"`,
         },
         {
-          step: data.is_update ? "Updated in place" : "Form auto-filled",
+          step:
+            data.intent === "web_lookup"
+              ? "Live web lookup"
+              : data.is_action === false
+                ? "Replied naturally"
+                : data.is_update
+                  ? "Updated in place"
+                  : "Form auto-filled",
           status: data.provider_mode === "live_sarvam" ? "verified" : "demo",
-          detail: data.is_update
-            ? `${data.model_id} updated ${changed.length ? changed.join(", ") : "details"} • Ready to commit.`
-            : `${data.model_id} filled ${data.task_type.replace("_", " ")} • Ready to commit.`,
+          detail:
+            data.intent === "web_lookup"
+              ? `${data.source_label || "Live Web"} → ${data.model_id} (${data.latency_ms} ms) — form untouched.`
+              : data.is_action === false
+                ? `${data.model_id} conversational turn (${data.latency_ms} ms) — form untouched.`
+                : data.is_update
+                  ? `${data.model_id} updated ${changed.length ? changed.join(", ") : "details"} • Ready to commit.`
+                  : `${data.model_id} filled ${data.task_type.replace("_", " ")} • Ready to commit.`,
         },
       ]);
       pushChatTurn(data.transcript, data.spoken_confirmation, {
         badge: data.needs_photo
           ? "Photo needed"
-          : data.is_action === false
-            ? "Reply"
-            : data.is_update
-              ? changed.length
-                ? `Updated: ${changed.join(", ")}`
-                : "Updated"
-              : "Form filled",
+          : data.intent === "web_lookup"
+            ? data.source_label || "Live web"
+            : data.is_action === false
+              ? "Reply"
+              : data.is_update
+                ? changed.length
+                  ? `Updated: ${changed.join(", ")}`
+                  : "Updated"
+                : "Form filled",
         latencyMs: data.latency_ms,
         showFormLink: data.is_action !== false && !data.needs_photo,
         needsPhoto: Boolean(data.needs_photo),
+        sourceLabel: data.source_label,
+        sourceUrl: data.source_url,
       });
       if (data.needs_photo) {
         streamSpokenText(data.spoken_confirmation, data.detected_language);
@@ -1238,6 +1267,16 @@ export default function NexoraStudioPage() {
                         </div>
                       )}
                       <p>{msg.text}</p>
+                      {msg.sourceUrl && (
+                        <a
+                          href={msg.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#0E7C90] hover:underline"
+                        >
+                          Source: {msg.sourceLabel || "Live web"} <ArrowUpRight className="h-3 w-3" />
+                        </a>
+                      )}
                     </div>
                     {msg.needsPhoto && (
                       <button
