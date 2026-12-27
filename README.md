@@ -6,14 +6,14 @@
 
 Built for **Startups, E-Commerce Sellers, Small Teams, Creators & Indian Retailers** — **#SarvamYearEndHackathon** (Dec 25–30, 2026) · **Track 5: Stop Procrastinating**
 
-**[Live App](https://nexora-ai-workforce-business-operating-s.amplify.app)** · **[Voice & Camera Studio](https://nexora-ai-workforce-business-operating-s.amplify.app/studio)** · **[Live Storefront Demo](https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo)** · **[Backend API](https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health)**
+**[Live App](https://nexora-ai-workforce-business-operating-s.amplify.app)** · **[Unified Studio](https://nexora-ai-workforce-business-operating-s.amplify.app/studio)** · **[Admin Access](https://nexora-ai-workforce-business-operating-s.amplify.app/vyapar)** · **[Knowledge Base](https://nexora-ai-workforce-business-operating-s.amplify.app/knowledge)** · **[16s Launch Reel](https://nexora-ai-workforce-business-operating-s.amplify.app/reel)** · **[Live Storefront](https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo)** · **[Backend API](https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health)**
 
 ![Track](https://img.shields.io/badge/Hackathon-Sarvam%20Year--End%20%7C%20Track%205-973311?style=flat-square)
 ![AWS Live](https://img.shields.io/badge/Deployed-AWS%20Amplify%20%2B%20ECS%20Express%20Mode-16A34A?style=flat-square)
 ![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-11%2F11%20Products%20Wired-005C7A?style=flat-square)
 ![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.13-0284C7?style=flat-square)
 ![Frontend](https://img.shields.io/badge/Frontend-Next.js%2015%20%7C%20TypeScript-0F172A?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passed-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-32%2F32%20Passed-16A34A?style=flat-square)
 
 </div>
 
@@ -52,8 +52,11 @@ flowchart LR
 | Service | Live URL |
 | :--- | :--- |
 | **Web App (3D Showcase Homepage)** | https://nexora-ai-workforce-business-operating-s.amplify.app |
-| **Voice & Camera Studio** | https://nexora-ai-workforce-business-operating-s.amplify.app/studio |
-| **Public Storefront Demo** | https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo |
+| **Unified Voice, Camera & Live Video Studio** | https://nexora-ai-workforce-business-operating-s.amplify.app/studio |
+| **Admin Access (GST, Khata, Store Builder, CA CSV)** | https://nexora-ai-workforce-business-operating-s.amplify.app/vyapar |
+| **Knowledge Base (`embeddinggemma-2` RAG)** | https://nexora-ai-workforce-business-operating-s.amplify.app/knowledge |
+| **16s Animated Launch Reel (Bulbul v4-flash)** | https://nexora-ai-workforce-business-operating-s.amplify.app/reel |
+| **Public Storefront Demo (`glm5.3` themed)** | https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo |
 | **Inventory & Packet Scanner** | https://nexora-ai-workforce-business-operating-s.amplify.app/inventory |
 | **FastAPI Backend (Health Check)** | https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health |
 
@@ -61,22 +64,23 @@ flowchart LR
 
 ## Core Experience
 
-### 1. ChatGPT-Style Mobile & Desktop Voice + Camera Studio (`/studio`)
-- **Phone (`< lg`):** Full-screen `100dvh` app shell with compact header (`NEXORA`, language dropdown, `Chat | Form• | Tasks`), live conversation thread, and a floating bottom composer pill with **Camera** (left) + **Text** + **Voice/Call Mic** (right).
-- **Desktop (`lg:`):** 3-column *Tactile Warm Desk* layout (`Voice Orb | Smart Action Form + Queue | Perforated Execution Receipt`).
-- **Low-latency voice engineering:**
-  - **`sarvam-105b-conversations`** fast intent & form extraction (~1.1s vs ~14s default reasoning).
-  - Non-blocking **`GET /api/v1/voice/stream-tts`** chunked `audio/mpeg` playback from **Bulbul v4-flash**.
-  - Adaptive RMS noise-floor calibration (`450ms`), sustained speech onset (`>=180ms`), echo-safe barge-in (`650ms` grace, `>=320ms` sustained speech), and clean mic track cleanup.
-  - **`is_action` guard:** Casual remarks (*"Okay sir"*, *"Haan"*) reply naturally without overwriting your form.
-  - **In-place form updates (`current_form`):** Saying *"Make it high priority and 5 PM"* edits **only** those fields and logs the change in the receipt.
-  - **Missing-photo smart guard (`has_photo`):** Asking to update stock from a photo before uploading one immediately prompts you verbally with an inline **`Upload Product Photo`** button.
-  - **Direct entry (zero upfront login wall):** Opens straight into `/studio` in a demo workspace; saying *"Save this for later"* opens the warm-editorial **Save to Account** modal while preserving your draft.
-  - **Live Web Lookup & Scraper (`web_lookup.py`):** Asking for Delhi weather, USD/INR rates, or today's gold news routes to `intent: "web_lookup"` (Open-Meteo, `open.er-api.com`, DuckDuckGo HTML, Google News RSS) and returns clickable source links without creating fake tasks.
-  - **Sarvam Cowork Mode (`Fast Voice | Cowork Agent` toggle):** Switch seamlessly inside `/studio` to talk or type with the live stateful **Sarvam Managed Agent** (`NEXORA Business Companion`, agent ID `01MAV0FQ5BZ4YS25QS4WKXJ7E0`) with persistent sessions and Bulbul spoken replies.
+### 1. Unified ChatGPT / Claude-Style Studio (`/studio`)
+- **Identical clean interface on Mobile & Desktop** — minimal header (`NEXORA`, language selector, `Tasks (N)` drawer, `Admin Access`, `Shop`, `Workspace`), centered conversation stream with **inline Artifact Cards** (Task/Gmail Draft, Bill Rates / Voice Bill Builder, Product Scan, Live Storefront Preview, Khata confirmation, WhatsApp/App Launch Card), and a floating bottom composer (**`+` Attach Menu** | Text | **Blue Live Video Call** | **Voice Mic**).
+- **Gemini Live-style Video Call (`POST /api/v1/studio/live-video-turn`):** Full-screen rear/front camera viewfinder with hands-free voice, **`Snap & Ask`**, echo-safe barge-in, **live `gemma4` Vision frame analysis + `Saaras v4` STT + `Bulbul v4-flash` streaming audio**, and auto-sync to the chat thread.
+- **Non-blocking Half-Screen Camera Sheet:** Saying natural Hindi/English phrases like *"Is bill mein dekh kis rate pe saman aaya"* opens the camera sheet cleanly at the bottom without interrupting your voice conversation.
+- **ChatGPT-style `+` Attach Menu:** Upload images (`gemma4` Vision), upload **`.txt`/`.md`/`.csv`** directly into **Knowledge Base** (`embeddinggemma-2` RAG), open half-screen camera, or start a live video call.
+- **Smart Voice App Launcher:** Say *"video call chalu karo"*, *"WhatsApp kholo aur message likho..."*, *"Google Drive kholo"*, *"YouTube pe..."*, or *"Admin Access kholo"* — returns pre-filled launch cards honestly (*browsers never auto-send WhatsApp without your tap*).
+- **Voice-to-Storefront (`glm5.3-flash` / `glm5.3`):** Describe your shop once → live themed `/store/[slug]` published immediately with real inventory, expiry deals, WhatsApp order button & Mayura 11-lang translate.
+- **Free Explore Mode:** Opens directly as neutral **`NEXORA — How can we help you?`** (no hardcoded sample shop name!) with **10 free guest turns**, clear counter pill, and warm sign-in modal.
+- **Live Web Lookup (`web_lookup.py`):** Weather (Open-Meteo), FX (`open.er-api.com`), search (DuckDuckGo HTML), India news (Google News RSS) with clickable source links.
 
-### 2. Full Multi-Tenant Workspace Modules
-- **Live API-backed:** `/studio`, `/store/[slug]`, `/login`, `/overview` (Daily Business Pulse + Bulbul audio), `/ask` (LangGraph + Sarvam V2 + mic STT/TTS), `/voice`, `/creator` (Brand Voice Profiles + 5-channel content packs), `/finance` (GST invoices + `sarvam-vision-v1` Document AI), `/inventory` (`gemma4` Packet Scanner + MFD/EXP/Batch + mobile cards), `/crm`, `/support` (AI Draft Reply + approval queue), `/approvals`, `/integrations`, `/settings`.
+### 2. Admin Access (`/vyapar`) & Knowledge Base (`/knowledge`)
+- **Admin Access (`/vyapar`):** GST & Tax Summary (**CGST / SGST auto-split**, ITC estimate from scanned supplier bills, **1-click CA-ready CSV export**), **Party Khata** (customer udhaar & supplier dues, voice-enabled), **1-click Bill-to-Stock**, and `glm5.3` Store Builder.
+- **Knowledge Base (`/knowledge`):** Bulk upload (`.txt`, `.md`, `.csv` auto-FAQ) or paste text → indexed via Sarvam **`embeddinggemma-2`** (with fast lexical fallback) → **`Test a question`** preview box → **auto-RAG grounded directly inside `/studio`**!
+- **Launch Reel (`/reel`):** 16s animated `16:9 / 9:16` teaser synced to a real Sarvam **`bulbul:v4-flash`** (`ishita_enhi_customer`) voiceover MP3 (`apps/web/public/nexora-launch-vo.mp3`).
+
+### 3. Full Multi-Tenant Workspace Modules
+- **Live API-backed:** `/studio`, `/vyapar`, `/knowledge`, `/reel`, `/store/[slug]`, `/login`, `/overview`, `/ask`, `/voice`, `/creator`, `/finance`, `/inventory`, `/crm`, `/support`, `/approvals`, `/integrations`, `/settings`.
 - **Planned shells:** `/workforce`, `/inbox`, `/automations`.
 
 ---
@@ -128,22 +132,23 @@ NEXORA-AI-Workforce-Business-Operating-System/
 │   ├── Dockerfile                 # Production container (python:3.13-slim + uv)
 │   ├── entrypoint.sh              # Auto alembic upgrade head + optional seed + uvicorn
 │   ├── apprunner.yaml             # Optional App Runner config + locked requirements.txt
-│   ├── alembic/versions/          # Migrations 0001 -> 0007 (PostgreSQL + SQLite fallback)
+│   ├── alembic/versions/          # Migrations 0001 -> 0009 (PostgreSQL + SQLite fallback)
 │   ├── app/
 │   │   ├── adapters/              # Sarvam AI (V2 Chat, STT, TTS, Doc AI) & connector protocol
 │   │   ├── agents/                # LangGraph orchestrator + typed tool registry + sanitizer
-│   │   ├── api/v1/                # auth, studio, samvaad, inventory, voice, creator, finance, crm
-│   │   ├── core/                  # Config, JWT/bcrypt security, DB, tenant deps, errors
-│   │   ├── models/                # Tenancy, business, tasks, creator, finance, governance
+│   │   ├── api/v1/                # auth, studio, builder, vyapar, knowledge, cowork, samvaad, etc.
+│   │   ├── core/                  # Config, JWT/bcrypt security, DB, rate_limit, tenant deps
+│   │   ├── models/                # Tenancy, business, tasks, creator, finance, vyapar, knowledge
 │   │   └── schemas/               # Pydantic v2 request/response contracts
-│   └── tests/                     # 25 pytest tests (isolation, studio, vision, samvaad, finance)
+│   └── tests/                     # 32 pytest tests (isolation, studio, vision, vyapar, knowledge)
 └── apps/web/
     ├── amplify.jsonc              # Amplify Gen 3 Next.js adapter config
     └── src/
-        ├── app/studio/            # Mobile ChatGPT-style + Desktop 3-col Voice & Camera Studio
-        ├── app/store/[slug]/      # Public zero-app storefront
-        ├── app/(app)/             # Full workspace routes (inventory, finance, creator, etc.)
-        └── components/            # VoiceOrb, StudioLoginModal, StudioProductScanCard, AuthProvider
+        ├── app/studio/            # Unified ChatGPT/Claude Voice, Camera & Live Video Studio
+        ├── app/reel/              # 16s animated launch reel synced to Bulbul v4-flash MP3
+        ├── app/store/[slug]/      # Public zero-app storefront (glm5.3 themed + Mayura translate)
+        ├── app/(app)/             # Full workspace (vyapar/Admin Access, knowledge, finance, etc.)
+        └── components/            # LiveVideoCallModal, HalfScreenCameraSheet, StoreArtifact, BillCard
 ```
 
 ---
@@ -184,13 +189,13 @@ npm run dev
 ```powershell
 cd backend
 uv run ruff check .       # All checks passed!
-uv run mypy app           # Success: no issues found in 43 source files
-uv run pytest -v          # 29 passed
+uv run mypy app           # Success: no issues found in 47 source files
+uv run pytest -v          # 32 passed
 
 cd ../apps/web
 npm run typecheck         # 0 errors
 npm run lint              # eslint . --max-warnings 0
-npm run build             # 20 static routes + dynamic /store/[slug]
+npm run build             # 23 static routes + dynamic /store/[slug]
 ```
 
 ---

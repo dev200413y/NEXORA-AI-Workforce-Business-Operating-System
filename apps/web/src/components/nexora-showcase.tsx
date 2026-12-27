@@ -21,43 +21,43 @@ import {
 const STORY_STEPS = [
   {
     num: "01",
-    tag: "SPEAK",
-    title: "Just say what needs doing.",
-    desc: "Open the live Voice Studio and speak naturally in Hindi, Hinglish, Tamil, or English — zero forms to fight, zero login wall to try.",
-    userBubble: "Kal subah 10 baje Rohan ko LED quote ka follow-up yaad dilana.",
-    aiBadge: "Form filled · 1.1s",
-    aiText: "Got it — filled a follow-up for Rohan tomorrow at 10 AM. Ready when you want to tweak or save.",
-    chips: ["Follow-up", "Rohan", "Tomorrow 10 AM", "Medium"],
+    tag: "LIVE VIDEO",
+    title: "Solve it on a live video call.",
+    desc: "Point your camera at any supplier bill, product packet, or item and speak in Hindi, Hinglish, or English — Saaras v4, gemma4 Vision, and Bulbul v4-flash answer live with barge-in.",
+    userBubble: "Is bill mein dekh kis rate pe saman aaya",
+    aiBadge: "Live Video · gemma4",
+    aiText: "Oil ₹140/pc, Biscuit ₹10/pc — total ₹330. Review the extracted rates below or add straight to stock.",
+    chips: ["Bill Rates", "gemma4 Vision", "Barge-in Voice", "No hallucination"],
   },
   {
     num: "02",
-    tag: "EDIT LIVE",
-    title: "Change one field mid-sentence.",
-    desc: "Say 'make it high priority and 5 PM' — NEXORA keeps untouched fields intact and updates only what changed. Casual remarks never overwrite your work.",
-    userBubble: "Isko high priority kar do aur time 5 baje.",
-    aiBadge: "Updated: priority, due_label",
-    aiText: "Updated right here — kept Rohan and the LED quote title, switched to High priority at 5 PM.",
-    chips: ["Follow-up", "Rohan", "5 PM", "High priority"],
+    tag: "VOICE → STORE",
+    title: "Speak once. Store goes live.",
+    desc: "Say the kind of shop you want — Sarvam Token Factory glm5.3-flash builds a live themed storefront synced to real inventory, expiry deals, and 11-lang Mayura translate.",
+    userBubble: "Organic kirana store — sage green theme, 30-min delivery.",
+    aiBadge: "glm5.3-flash · Published",
+    aiText: "Your live storefront 'Fresh Kirana, Jaipur' is ready — announcement bar, WhatsApp CTA, and live stock attached.",
+    chips: ["glm5.3-flash", "Live Theme", "Mayura 11-Lang", "WhatsApp Order"],
   },
   {
     num: "03",
-    tag: "SNAP & SCAN",
-    title: "Point camera. Details filled.",
-    desc: "Ask about a photo before uploading and NEXORA asks for it verbally. Snap any product packet and Sarvam gemma4 reads MRP, MFD, expiry & batch.",
-    userBubble: "Uploaded product packet photo",
-    aiBadge: "gemma4 Vision",
-    aiText: "Read Amul Taaza 500ml. Verify MRP ₹28, MFD, and expiry date below, then save straight to Products.",
-    chips: ["MRP ₹28", "Dairy", "MFD & EXP ready", "Needs review"],
+    tag: "ADMIN + RAG",
+    title: "GST, Khata & Knowledge Base.",
+    desc: "Create CGST/SGST bills by voice, track customer udhaar dues, export CA-ready CSVs, and upload .md/.txt/.csv FAQs so embeddinggemma-2 grounds every reply in your rules.",
+    userBubble: "Ramesh ne 500 rupaye jama kar diye.",
+    aiBadge: "Khata Ledger · Saved",
+    aiText: "Recorded ₹500 received from Ramesh. Remaining balance updated live in Admin Access — ready for CSV export.",
+    chips: ["CGST / SGST", "Party Khata", "CA CSV Export", "embeddinggemma-2"],
   },
   {
     num: "04",
-    tag: "CONFIRM & SHIP",
-    title: "Nothing sent without your yes.",
-    desc: "External emails stay gated behind human approval. Approved products publish immediately to your mobile-first public storefront (/store/[slug]).",
-    userBubble: "Save & publish to my live shop",
-    aiBadge: "Verified receipt",
-    aiText: "Saved to your workspace database and published live — clearance and low-stock alerts are now active.",
-    chips: ["DB Verified", "Tier 3 Gated", "Live Storefront"],
+    tag: "LAUNCH & SHIP",
+    title: "Open apps & keep human control.",
+    desc: "Pre-fill WhatsApp messages, jump to Drive/Gmail/Maps, or attach files via the + menu. External emails stay gated behind human approval — nothing sent without your yes.",
+    userBubble: "WhatsApp kholo aur delivery message likh do.",
+    aiBadge: "Pre-filled · Human gated",
+    aiText: "WhatsApp card is ready with your message — tap Open WhatsApp to review and hit Send yourself.",
+    chips: ["DB Verified", "Tier 3 Gated", "Free Explore Mode"],
   },
 ];
 
@@ -205,10 +205,22 @@ export function NexoraShowcase() {
 
           <div className="hidden items-center gap-3 md:flex">
             <Link
-              href="/overview"
+              href="/vyapar"
               className="text-sm font-medium opacity-75 transition hover:opacity-100"
             >
-              Workspace
+              Admin Access
+            </Link>
+            <Link
+              href="/knowledge"
+              className="text-sm font-medium opacity-75 transition hover:opacity-100"
+            >
+              Knowledge
+            </Link>
+            <Link
+              href="/reel"
+              className="text-sm font-medium text-[#D94E2A] transition hover:opacity-80"
+            >
+              Watch Reel
             </Link>
             <Link
               href="/studio"
@@ -303,9 +315,10 @@ export function NexoraShowcase() {
               </h1>
 
               <p className="max-w-xl text-lg leading-relaxed text-[#4F403B] md:text-xl">
-                The voice and camera AI operating system for startups, e-commerce sellers, small
-                teams, and Indian retailers. Schedule work, edit forms mid-sentence, scan product
-                packets, and publish live shops — in your own language.
+                The voice, camera &amp; live-video AI operating system for startups, e-commerce
+                sellers, small teams, and Indian retailers. Solve issues on video calls, build live
+                stores with <code className="text-sm">glm5.3</code>, run GST &amp; Khata, and ground
+                answers in your own Knowledge Base.
               </p>
 
               <div className="flex flex-wrap items-center gap-5 pt-1">
@@ -313,23 +326,23 @@ export function NexoraShowcase() {
                   href="/studio"
                   className="inline-flex items-center gap-2.5 rounded-full bg-[#D94E2A] px-7 py-4 text-base font-bold text-white shadow-[0_14px_32px_-12px_rgba(217,78,42,0.8)] transition hover:-translate-y-0.5 hover:bg-[#C2411F] active:scale-[0.98]"
                 >
-                  <Mic className="h-5 w-5" /> Launch Voice Studio
+                  <Mic className="h-5 w-5" /> Launch Studio Free
                 </Link>
-                <a
-                  href="#story"
+                <Link
+                  href="/reel"
                   className="group inline-flex items-center gap-1.5 border-b-2 border-[#D94E2A] pb-1 text-base font-bold text-[#1D1614]"
                 >
-                  See how it works
+                  Watch 16s Launch Reel
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </a>
+                </Link>
               </div>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-semibold text-[#6F5A53]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#1E9E5A]" /> Zero login wall to try
+                  <span className="h-2 w-2 rounded-full bg-[#1E9E5A]" /> Free Explore Mode (10 guest turns)
                 </span>
                 <span>11/11 Sarvam AI products</span>
-                <span>29/29 backend tests passing</span>
+                <span>32/32 backend tests passing</span>
               </div>
             </div>
 
@@ -641,31 +654,31 @@ export function NexoraShowcase() {
             {[
               {
                 icon: Users,
-                title: "Startups & Teams",
-                body: "Zero-CRM voice reminders, follow-ups, and Gmail drafts gated in your Approval Inbox.",
+                title: "Live Video & Voice Studio",
+                body: "ChatGPT-style UI, + file/photo menu, Gemini Live-style video call, and WhatsApp/Drive voice launcher.",
                 href: "/studio",
-                cta: "Open Voice Studio",
+                cta: "Open Studio",
               },
               {
                 icon: Store,
-                title: "E-Commerce & Retail",
-                body: "Publish live storefronts (/store/[slug]), update stock by voice, and surface expiry deals.",
+                title: "glm5.3 Store Builder",
+                body: "Describe your shop once — live themed /store/[slug] synced to inventory, expiry deals & Mayura translate.",
                 href: "/store/kaveri-retail-demo",
                 cta: "View Live Storefront",
               },
               {
-                icon: Camera,
-                title: "Packet Vision Scan",
-                body: "Snap any SKU packet — Sarvam gemma4 reads MRP, MFD, expiry & batch for quick review.",
-                href: "/inventory",
-                cta: "Open Inventory",
+                icon: FileText,
+                title: "Admin Access (GST & Khata)",
+                body: "CGST/SGST bills, Party Khata dues, 1-click Bill-to-Stock, and downloadable CA-ready CSV exports.",
+                href: "/vyapar",
+                cta: "Open Admin Access",
               },
               {
-                icon: FileText,
-                title: "Finance & Creator",
-                body: "GST invoices with Document AI (sarvam-vision-v1) plus 5-channel brand content packs.",
-                href: "/overview",
-                cta: "Explore Workspace",
+                icon: Camera,
+                title: "Knowledge Base & RAG",
+                body: "Upload .txt/.md/.csv FAQs — Sarvam embeddinggemma-2 grounds live Voice & Video answers in your policies.",
+                href: "/knowledge",
+                cta: "Open Knowledge Base",
               },
             ].map(({ icon: Icon, title, body, href, cta }) => (
               <Link
