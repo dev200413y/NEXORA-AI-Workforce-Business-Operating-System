@@ -10,10 +10,10 @@ Built for **Startups, E-Commerce Sellers, Small Teams, Creators & Indian Retaile
 
 ![Track](https://img.shields.io/badge/Hackathon-Sarvam%20Year--End%20%7C%20Track%205-973311?style=flat-square)
 ![AWS Live](https://img.shields.io/badge/Deployed-AWS%20Amplify%20%2B%20ECS%20Express%20Mode-16A34A?style=flat-square)
-![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-Samvaad%20%7C%20Saaras%20v4%20%7C%20Bulbul%20v4--flash%20%7C%20gemma4-005C7A?style=flat-square)
+![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-11%2F11%20Products%20Wired-005C7A?style=flat-square)
 ![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.13-0284C7?style=flat-square)
 ![Frontend](https://img.shields.io/badge/Frontend-Next.js%2015%20%7C%20TypeScript-0F172A?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-25%2F25%20Passed-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-29%2F29%20Passed-16A34A?style=flat-square)
 
 </div>
 
@@ -51,7 +51,7 @@ flowchart LR
 ### Production Endpoints
 | Service | Live URL |
 | :--- | :--- |
-| **Web App (opens directly into `/studio`)** | https://nexora-ai-workforce-business-operating-s.amplify.app |
+| **Web App (3D Showcase Homepage)** | https://nexora-ai-workforce-business-operating-s.amplify.app |
 | **Voice & Camera Studio** | https://nexora-ai-workforce-business-operating-s.amplify.app/studio |
 | **Public Storefront Demo** | https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo |
 | **Inventory & Packet Scanner** | https://nexora-ai-workforce-business-operating-s.amplify.app/inventory |
@@ -72,6 +72,8 @@ flowchart LR
   - **In-place form updates (`current_form`):** Saying *"Make it high priority and 5 PM"* edits **only** those fields and logs the change in the receipt.
   - **Missing-photo smart guard (`has_photo`):** Asking to update stock from a photo before uploading one immediately prompts you verbally with an inline **`Upload Product Photo`** button.
   - **Direct entry (zero upfront login wall):** Opens straight into `/studio` in a demo workspace; saying *"Save this for later"* opens the warm-editorial **Save to Account** modal while preserving your draft.
+  - **Live Web Lookup & Scraper (`web_lookup.py`):** Asking for Delhi weather, USD/INR rates, or today's gold news routes to `intent: "web_lookup"` (Open-Meteo, `open.er-api.com`, DuckDuckGo HTML, Google News RSS) and returns clickable source links without creating fake tasks.
+  - **Sarvam Cowork Mode (`Fast Voice | Cowork Agent` toggle):** Switch seamlessly inside `/studio` to talk or type with the live stateful **Sarvam Managed Agent** (`NEXORA Business Companion`, agent ID `01MAV0FQ5BZ4YS25QS4WKXJ7E0`) with persistent sessions and Bulbul spoken replies.
 
 ### 2. Full Multi-Tenant Workspace Modules
 - **Live API-backed:** `/studio`, `/store/[slug]`, `/login`, `/overview` (Daily Business Pulse + Bulbul audio), `/ask` (LangGraph + Sarvam V2 + mic STT/TTS), `/voice`, `/creator` (Brand Voice Profiles + 5-channel content packs), `/finance` (GST invoices + `sarvam-vision-v1` Document AI), `/inventory` (`gemma4` Packet Scanner + MFD/EXP/Batch + mobile cards), `/crm`, `/support` (AI Draft Reply + approval queue), `/approvals`, `/integrations`, `/settings`.
@@ -79,17 +81,21 @@ flowchart LR
 
 ---
 
-## Sarvam AI Stack (100% Server-Side)
+## Sarvam AI Stack (All 11 / 11 Products Wired Server-Side)
 
-| Capability | Endpoint / Platform | Model / Agent | Where Used |
-| :--- | :--- | :--- | :--- |
-| **Inbound Voice Agent** | Sarvam Samvaad (`indus.sarvam.ai`) | `NEXORA v2` | Phone calls + tool webhooks |
-| **Speech-to-Text** | `POST /speech-to-text` | `saaras:v4` (`codemix`) | `/studio`, `/ask`, `/voice` |
-| **Fast Conversational LLM** | `POST /v2/chat/completions` | `sarvam-105b-conversations` | `/studio` extraction, in-place edits, intent guards |
-| **Reasoning LLM** | `POST /v2/chat/completions` | `sarvam-105b` | LangGraph orchestrator, Creator Studio, Support drafts |
-| **Streaming TTS** | `POST /text-to-speech/stream` & `/text-to-speech` | `bulbul:v4-flash` | Spoken replies in `/studio`, `/voice`, `/overview` |
-| **Product Vision Scanner** | `POST /v2/chat/completions` (`image_url` base64) | `gemma4` | Camera button in `/studio` & `/inventory` |
-| **Invoice Document AI** | `POST /doc-ai/v1/job/...` | `sarvam-vision-v1` | `/finance` invoice extractor |
+| # | Sarvam Product | Endpoint / Platform | Model / Agent | Where Used in NEXORA |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | **Sarvam 105B** | `POST /v2/chat/completions` | `sarvam-105b` & `sarvam-105b-conversations` | `/studio` fast intent & form edits, LangGraph orchestrator, Creator Studio, Support drafts |
+| 2 | **Token Factory** | `POST /v2/chat/completions` (`image_url` base64) | `gemma4` Vision | Camera button in `/studio` & `/inventory` packet scan (MRP/MFD/EXP/Batch) |
+| 3 | **Sarvam Prism** | `POST /v2/systemone` | `sarvam-prism` | `POST /api/v1/voice/triage` fast calibrated intent & priority decisions |
+| 4 | **Saaras** | `POST /speech-to-text` | `saaras:v4` (`codemix`) | 11-language STT in `/studio`, `/ask`, `/voice` |
+| 5 | **Bulbul** | `POST /text-to-speech/stream` & `/text-to-speech` | `bulbul:v4-flash` | Streaming spoken replies in `/studio`, `/voice`, `/overview` |
+| 6 | **Dictate** | `POST /v2/dictate` | `sarvam-dictate-v2` | `POST /api/v1/voice/dictate` clip dictation with custom vocabulary |
+| 7 | **Mayura / Sarvam Translate** | `POST /translate` | `mayura:v1` | `POST /api/v1/voice/translate` + 1-click language bar on `/store/[slug]` |
+| 8 | **Document AI** | `POST /doc-ai/v1/job/...` | `sarvam-vision-v1` | `/finance` invoice & GST extractor |
+| 9 | **Voice Agents** | Sarvam Samvaad (`indus.sarvam.ai`) | `NEXORA v2` | Inbound phone calls + 5 live webhook tools |
+| 10 | **Content Studio** | `POST /voices/create` & `/voices/clone` | `sarvam-voice-clone-v1` | `POST /api/v1/voice/clone-profile` & `/clone-speak` instant voice cloning |
+| 11 | **Cowork (Managed Agents)** | `https://chat.sarvamclaw.sarvam.ai` | `NEXORA Business Companion` (`01MAV0FQ5BZ4YS25QS4WKXJ7E0`) | `POST /api/v1/cowork/setup`, `/message` + `/studio` `Cowork Agent` toggle |
 
 ---
 
@@ -178,8 +184,8 @@ npm run dev
 ```powershell
 cd backend
 uv run ruff check .       # All checks passed!
-uv run mypy app           # Success: no issues found in 40 source files
-uv run pytest -v          # 25 passed
+uv run mypy app           # Success: no issues found in 43 source files
+uv run pytest -v          # 29 passed
 
 cd ../apps/web
 npm run typecheck         # 0 errors
@@ -196,4 +202,5 @@ npm run build             # 20 static routes + dynamic /store/[slug]
 - Tier 3 external actions (`send_email`, `publish_post`, `send_payment_reminder`) stay gated in the Approval Inbox; Tier 4 transfers/refunds are excluded from autonomous execution.
 - Optional HMAC-comparable `X-Nexora-Webhook-Key` protects Samvaad webhook tools.
 - All secrets remain strictly server-side; `.env` and local `.db` files are ignored by `.gitignore`.
-- *Pre-GA hardening note:* Add auth/rate limiting to `GET /api/v1/voice/stream-tts` and attach persistent managed PostgreSQL (`DATABASE_URL`) for durable production storage.
+- Per-IP sliding-window rate limiting (`backend/app/core/rate_limit.py`, anti-spoof rightmost `X-Forwarded-For` behind ALB) protects AI, STT/TTS, Cowork, and voice-clone routes from traffic spikes and bots.
+- *Pre-GA hardening note:* Attach persistent managed PostgreSQL (`DATABASE_URL`) for durable production storage and rotate `SARVAM_API_KEY` post-hackathon.

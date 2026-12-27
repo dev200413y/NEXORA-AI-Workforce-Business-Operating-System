@@ -13,10 +13,12 @@ from app.adapters.sarvam import (
     SarvamDictateAdapter,
     SarvamDocumentAIAdapter,
     SarvamLLMAdapter,
+    SarvamManagedAgentsAdapter,
     SarvamPrismAdapter,
     SarvamSTTAdapter,
     SarvamTranslateAdapter,
     SarvamTTSAdapter,
+    SarvamVoiceCloneAdapter,
 )
 from app.core.config import Settings
 
@@ -24,10 +26,12 @@ from app.core.config import Settings
 def build_adapters(settings: Settings) -> list[ConnectorAdapter]:
     return [
         SarvamLLMAdapter(settings),
+        SarvamManagedAgentsAdapter(settings),
         SarvamPrismAdapter(settings),
         SarvamSTTAdapter(settings),
         SarvamDictateAdapter(settings),
         SarvamTTSAdapter(settings),
+        SarvamVoiceCloneAdapter(settings),
         SarvamTranslateAdapter(settings),
         SarvamDocumentAIAdapter(settings),
         GmailAdapter(settings),

@@ -42,6 +42,10 @@ _AI_PATHS = (
     "/api/v1/voice/translate",
     "/api/v1/voice/triage",
     "/api/v1/voice/dictate",
+    "/api/v1/voice/clone-profile",
+    "/api/v1/voice/clone-speak",
+    "/api/v1/cowork/setup",
+    "/api/v1/cowork/message",
     "/api/v1/creator/generate",
 )
 

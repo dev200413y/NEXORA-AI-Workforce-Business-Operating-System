@@ -8,6 +8,7 @@ from app.api.v1 import (
     agent,
     approvals,
     auth,
+    cowork,
     creator,
     crm,
     finance,
@@ -32,3 +33,4 @@ api_v1_router.include_router(voice.router)
 api_v1_router.include_router(finance.router)
 api_v1_router.include_router(studio.router)
 api_v1_router.include_router(samvaad.router)
+api_v1_router.include_router(cowork.router)

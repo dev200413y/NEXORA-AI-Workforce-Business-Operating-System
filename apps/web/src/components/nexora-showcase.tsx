@@ -89,14 +89,17 @@ const LANG_EXAMPLES = [
 ];
 
 const ECOSYSTEM = [
-  "Sarvam Samvaad",
-  "Saaras v4 STT",
-  "Bulbul v4-flash TTS",
-  "sarvam-105b-conversations",
-  "gemma4 Vision",
+  "Sarvam 105B",
+  "Token Factory",
+  "Sarvam Prism",
+  "Saaras",
+  "Bulbul",
+  "Dictate",
+  "Mayura / Sarvam Translate",
   "Document AI",
-  "AWS Amplify Gen 3",
-  "ECS Express Mode",
+  "Voice Agents",
+  "Content Studio",
+  "Cowork",
 ];
 
 export function NexoraShowcase() {
@@ -325,8 +328,8 @@ export function NexoraShowcase() {
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[#1E9E5A]" /> Zero login wall to try
                 </span>
-                <span>11 Indian languages</span>
-                <span>26/26 backend tests passing</span>
+                <span>11/11 Sarvam AI products</span>
+                <span>29/29 backend tests passing</span>
               </div>
             </div>
 
@@ -359,7 +362,7 @@ export function NexoraShowcase() {
           {/* Ecosystem Trust Strip */}
           <div className="mt-16 border-t border-[#E9DCD5] pt-8">
             <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#7A645C]">
-              Powered by Sarvam AI &amp; AWS · Built for real business workflows
+              Powered by all 11 Sarvam AI products &amp; deployed on AWS Amplify + ECS Express Mode
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-bold text-[#57423C]/85">
               {ECOSYSTEM.map((item) => (

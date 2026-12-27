@@ -17,6 +17,7 @@ from app.adapters.sarvam import (
     SarvamSTTAdapter,
     SarvamTranslateAdapter,
     SarvamTTSAdapter,
+    SarvamVoiceCloneAdapter,
 )
 from app.agents.orchestrator import run_orchestrator
 from app.core.config import get_settings
@@ -326,4 +327,41 @@ async def dictate_audio(
         filename=file.filename or "clip.webm",
         content_type=file.content_type or "audio/webm",
         language_code=language_code,
+    )
+
+
+class CloneSpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
+    voice_id: str = Field(min_length=1, max_length=120)
+    language_code: str = Field(default="hi-IN", max_length=16)
+
+
+@router.post("/clone-profile")
+async def create_cloned_voice(
+    name: str = Form(..., min_length=2, max_length=80),
+    file: UploadFile = File(...),
+    ctx: TenantContext = Depends(get_tenant_context),
+) -> dict[str, object]:
+    """Create a reusable brand voice via Sarvam Content Studio (/voices/create)."""
+    del ctx
+    audio_bytes = await file.read()
+    return SarvamVoiceCloneAdapter(get_settings()).create_voice(
+        name=name,
+        audio_bytes=audio_bytes,
+        filename=file.filename or "sample.wav",
+        content_type=file.content_type or "audio/wav",
+    )
+
+
+@router.post("/clone-speak")
+def speak_cloned_voice(
+    payload: CloneSpeakRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
+) -> dict[str, object]:
+    """Synthesize speech in a cloned brand voice via Sarvam Content Studio (/voices/clone)."""
+    del ctx
+    return SarvamVoiceCloneAdapter(get_settings()).clone_speak(
+        text=payload.text,
+        voice_id=payload.voice_id,
+        language_code=payload.language_code,
     )

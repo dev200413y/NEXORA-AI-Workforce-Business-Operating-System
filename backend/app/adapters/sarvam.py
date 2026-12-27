@@ -640,3 +640,265 @@ class SarvamDictateAdapter(_BaseSarvamAdapter):
             "language_code": str(data.get("language_code") or language_code),
             "model": "sarvam-dictate-v2",
         }
+
+
+class SarvamManagedAgentsAdapter(_BaseSarvamAdapter):
+    """Sarvam Managed Agents (Cowork Engine) REST + SSE API.
+
+    Base: https://chat.sarvamclaw.sarvam.ai
+    Headers: Authorization: Bearer <SARVAM_API_KEY>, X-Panja-Origin: managed_agents
+    """
+
+    provider = "sarvam_cowork"
+    display_name = "Sarvam Cowork (Managed Agents)"
+    endpoint_path = "/v2/agents"
+    supported_actions = ["ensure_agent", "create_session", "send_message"]
+
+    BASE_URL = "https://chat.sarvamclaw.sarvam.ai"
+    DEFAULT_AGENT_NAME = "NEXORA Business Companion"
+    DEFAULT_INSTRUCTIONS = (
+        "You are NEXORA, a crisp, warm, multilingual AI business companion for startups, "
+        "e-commerce sellers, small teams, and Indian retailers. Answer in 1–2 short natural "
+        "sentences in the exact language the user writes or speaks (Hindi, Hinglish, English, "
+        "or any Indian language). Never claim payments, refunds, or external emails were sent "
+        "automatically — mark them as drafts awaiting approval."
+    )
+
+    def _model_id(self) -> str:
+        return "sarvam-managed-agents"
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self._settings.sarvam_api_key.strip()}",
+            "X-Panja-Origin": "managed_agents",
+            "Content-Type": "application/json",
+        }
+
+    def ensure_deployed_agent(self, *, name: str | None = None) -> dict[str, Any]:
+        """Reuse existing deployed NEXORA agent or create, version, and deploy v1."""
+        if not self._settings.sarvam_configured:
+            raise NexoraError(
+                "Sarvam Managed Agents is not configured (missing SARVAM_API_KEY).",
+                status_code=503,
+                code="integration_not_configured",
+            )
+        target_name = (name or self.DEFAULT_AGENT_NAME).strip()
+        try:
+            with httpx.Client(base_url=self.BASE_URL, headers=self._headers(), timeout=20.0) as c:
+                listed = c.get("/v2/agents")
+                if listed.status_code >= 400:
+                    raise NexoraError(
+                        f"Sarvam Managed Agents returned HTTP {listed.status_code}.",
+                        status_code=502,
+                        code="sarvam_cowork_error",
+                    )
+                for agent in listed.json().get("data") or []:
+                    if agent.get("name") == target_name and agent.get("deployState") == "live":
+                        return {
+                            "agent_id": str(agent["id"]),
+                            "name": str(agent["name"]),
+                            "deploy_state": str(agent.get("deployState") or "live"),
+                            "reused": True,
+                        }
+
+                created = c.post(
+                    "/v2/agents",
+                    json={"name": target_name, "instructions": self.DEFAULT_INSTRUCTIONS},
+                )
+                if created.status_code >= 400:
+                    raise NexoraError(
+                        f"Could not create Managed Agent (HTTP {created.status_code}).",
+                        status_code=502,
+                        code="sarvam_cowork_create_error",
+                    )
+                agent_data = created.json()
+                agent_id = str(agent_data["id"])
+                c.post(f"/v2/agents/{agent_id}/versions", json={"note": "v1 NEXORA"})
+                dep = c.post(f"/v2/agents/{agent_id}/deploy", json={"version": 1})
+                if dep.status_code >= 400:
+                    raise NexoraError(
+                        f"Could not deploy Managed Agent (HTTP {dep.status_code}).",
+                        status_code=502,
+                        code="sarvam_cowork_deploy_error",
+                    )
+                return {
+                    "agent_id": agent_id,
+                    "name": target_name,
+                    "deploy_state": "live",
+                    "reused": False,
+                }
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Managed Agents unreachable: {type(exc).__name__}",
+                status_code=502,
+                code="sarvam_cowork_unreachable",
+            ) from exc
+
+    def create_session(self, *, agent_id: str) -> str:
+        if not self._settings.sarvam_configured:
+            raise NexoraError("Sarvam Managed Agents not configured.", status_code=503)
+        try:
+            with httpx.Client(base_url=self.BASE_URL, headers=self._headers(), timeout=15.0) as c:
+                r = c.post("/v1/conversations", json={"agentId": agent_id})
+                if r.status_code >= 400:
+                    raise NexoraError(
+                        f"Could not start Cowork session (HTTP {r.status_code}).",
+                        status_code=502,
+                        code="sarvam_cowork_session_error",
+                    )
+                return str(r.json()["id"])
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Managed Agents unreachable: {type(exc).__name__}",
+                status_code=502,
+            ) from exc
+
+    def send_message(self, *, session_id: str, text: str) -> dict[str, Any]:
+        """Send a user turn to /v1/responses and collect SSE text-delta reply."""
+        import uuid as _uuid
+
+        if not self._settings.sarvam_configured:
+            raise NexoraError("Sarvam Managed Agents not configured.", status_code=503)
+        payload = {
+            "id": session_id,
+            "message": {
+                "id": _uuid.uuid4().hex,
+                "role": "user",
+                "parts": [{"type": "text", "text": text.strip()[:2000]}],
+            },
+        }
+        parts: list[str] = []
+        session_title: str | None = None
+        try:
+            with (
+                httpx.Client(base_url=self.BASE_URL, headers=self._headers(), timeout=45.0) as c,
+                c.stream("POST", "/v1/responses", json=payload) as r,
+            ):
+                if r.status_code >= 400:
+                    raise NexoraError(
+                        f"Sarvam Cowork turn failed (HTTP {r.status_code}).",
+                        status_code=502,
+                        code="sarvam_cowork_turn_error",
+                    )
+                for line in r.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw_json = line[5:].strip()
+                    if not raw_json:
+                        continue
+                    try:
+                        ev = json.loads(raw_json)
+                    except ValueError:
+                        continue
+                    ev_type = ev.get("type")
+                    if ev_type == "text-delta" and isinstance(ev.get("delta"), str):
+                        parts.append(ev["delta"])
+                    elif ev_type == "data-session-title" and isinstance(ev.get("data"), dict):
+                        t = ev["data"].get("title")
+                        if isinstance(t, str):
+                            session_title = t
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Cowork stream failed: {type(exc).__name__}",
+                status_code=502,
+            ) from exc
+
+        reply = "".join(parts).strip()
+        return {
+            "session_id": session_id,
+            "reply": reply or "Done — I processed your request.",
+            "session_title": session_title,
+            "model": "sarvam-managed-agents",
+        }
+
+
+class SarvamVoiceCloneAdapter(_BaseSarvamAdapter):
+    """Sarvam Content Studio / Instant Voice Cloning API (POST /voices/create & /voices/clone)."""
+
+    provider = "sarvam_voice_clone"
+    display_name = "Sarvam Content Studio (Voice Clone)"
+    endpoint_path = "/voices/clone"
+    supported_actions = ["create_voice", "clone_speak"]
+
+    def _model_id(self) -> str:
+        return "sarvam-voice-clone-v1"
+
+    def create_voice(
+        self,
+        *,
+        name: str,
+        audio_bytes: bytes,
+        filename: str = "sample.wav",
+        content_type: str = "audio/wav",
+    ) -> dict[str, Any]:
+        if not self._settings.sarvam_configured:
+            raise NexoraError("Sarvam Voice Cloning not configured.", status_code=503)
+        if not audio_bytes:
+            raise NexoraError("Reference audio sample is empty.", status_code=400)
+        clean_ct = (content_type or "audio/wav").split(";", 1)[0].strip().lower() or "audio/wav"
+        url = f"{self._settings.sarvam_api_base_url.rstrip('/')}/voices/create"
+        headers = {"api-subscription-key": self._settings.sarvam_api_key.strip()}
+        try:
+            resp = httpx.post(
+                url,
+                headers=headers,
+                data={"name": name.strip()[:80]},
+                files={"file": (filename, audio_bytes, clean_ct)},
+                timeout=30.0,
+            )
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Voice Clone unreachable: {type(exc).__name__}", status_code=502
+            ) from exc
+        if resp.status_code >= 400:
+            raise NexoraError(
+                f"Sarvam /voices/create returned HTTP {resp.status_code}.",
+                status_code=502,
+                code="sarvam_voice_clone_error",
+            )
+        data = resp.json()
+        return {
+            "voice_id": str(data.get("voice_id") or data.get("id") or ""),
+            "name": name.strip()[:80],
+            "model": "sarvam-voice-clone-v1",
+        }
+
+    def clone_speak(
+        self,
+        *,
+        text: str,
+        voice_id: str,
+        language_code: str = "hi-IN",
+    ) -> dict[str, Any]:
+        if not self._settings.sarvam_configured:
+            raise NexoraError("Sarvam Voice Cloning not configured.", status_code=503)
+        url = f"{self._settings.sarvam_api_base_url.rstrip('/')}/voices/clone"
+        headers = {
+            "api-subscription-key": self._settings.sarvam_api_key.strip(),
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "text": text.strip()[:1200],
+            "voice_id": voice_id.strip(),
+            "target_language_code": language_code,
+        }
+        try:
+            resp = httpx.post(url, headers=headers, json=payload, timeout=30.0)
+        except httpx.HTTPError as exc:
+            raise NexoraError(
+                f"Sarvam Voice Clone unreachable: {type(exc).__name__}", status_code=502
+            ) from exc
+        if resp.status_code >= 400:
+            raise NexoraError(
+                f"Sarvam /voices/clone returned HTTP {resp.status_code}.",
+                status_code=502,
+                code="sarvam_voice_clone_error",
+            )
+        data = resp.json()
+        audios = data.get("audios") or []
+        return {
+            "audio_base64": str(audios[0]) if audios else str(data.get("audio_base64") or ""),
+            "mime_type": "audio/wav",
+            "voice_id": voice_id.strip(),
+            "model": "sarvam-voice-clone-v1",
+        }

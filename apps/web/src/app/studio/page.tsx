@@ -98,6 +98,9 @@ export default function NexoraStudioPage() {
   const [speakBack, setSpeakBack] = useState(true);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [mobileView, setMobileView] = useState<"chat" | "form" | "queue">("chat");
+  const [speakingSessionTitle, setSpeakingSessionTitle] = useState<string | null>(null);
+  const [hasCoworkSession, setHasCoworkSession] = useState(false);
+  const [coworkMode, setCoworkMode] = useState(false);
   const [chatMessages, setChatMessages] = useState<
     Array<{
       id: string;
@@ -123,6 +126,72 @@ export default function NexoraStudioPage() {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const hasScannedPhotoRef = useRef(false);
   const chatHistoryRef = useRef<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const coworkAgentIdRef = useRef<string | null>("01MAV0FQ5BZ4YS25QS4WKXJ7E0");
+  const coworkSessionIdRef = useRef<string | null>(null);
+
+  const sendToCowork = async (promptText: string, detectedLanguage: string, viaVoice: boolean) => {
+    setOrbState("thinking");
+    setError(null);
+    try {
+      const res = await apiRequest<{
+        session_id: string;
+        reply: string;
+        session_title: string | null;
+        model: string;
+        agent_id: string;
+        latency_ms: number;
+        provider_mode: string;
+      }>("/api/v1/cowork/message", {
+        method: "POST",
+        body: JSON.stringify({
+          message: promptText,
+          session_id: coworkSessionIdRef.current,
+          agent_id: coworkAgentIdRef.current,
+        }),
+      });
+      coworkAgentIdRef.current = res.agent_id;
+      coworkSessionIdRef.current = res.session_id;
+      setHasCoworkSession(true);
+      if (res.session_title) {
+        setSpeakingSessionTitle(res.session_title);
+      }
+      setProviderMode(res.provider_mode);
+      setModelId(res.model);
+      setLatencyMs(res.latency_ms);
+      setLastLatency(res.latency_ms);
+      setDetectedLang(detectedLanguage);
+      setLastConfirmation(res.reply);
+      setReceipt([
+        {
+          step: "Heard",
+          status: "verified",
+          detail: `${viaVoice ? "Saaras v4" : "Text"} (${detectedLanguage}): "${promptText}"`,
+        },
+        {
+          step: "Sarvam Cowork",
+          status: "verified",
+          detail: `${res.model}${res.session_title ? ` · ${res.session_title}` : ""} (${res.latency_ms} ms) — session ${res.session_id.slice(-6)}.`,
+        },
+      ]);
+      pushChatTurn(promptText, res.reply, {
+        badge: res.session_title ? `Sarvam Cowork · ${res.session_title}` : "Sarvam Cowork",
+        latencyMs: res.latency_ms,
+        showFormLink: false,
+      });
+      if (viaVoice) {
+        streamSpokenText(res.reply, detectedLanguage);
+      } else {
+        setOrbState("idle");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reach Sarvam Cowork agent.");
+      if (viaVoice) {
+        resumeCallOrIdle();
+      } else {
+        setOrbState("idle");
+      }
+    }
+  };
 
   const pushChatTurn = (
     userText: string,
@@ -519,6 +588,41 @@ export default function NexoraStudioPage() {
     }
     setOrbState("thinking");
     setError(null);
+    if (coworkMode) {
+      try {
+        const sttForm = new FormData();
+        sttForm.append("file", blob, `studio.${ext}`);
+        sttForm.append("language_code", selectedLang.code);
+        sttForm.append("mode", "codemix");
+        const token = getStoredToken();
+        const sttRes = await fetch(`${API_BASE}/api/v1/voice/transcribe`, {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: "include",
+          body: sttForm,
+        });
+        if (!sttRes.ok) {
+          if (sttRes.status === 422 && liveCallRef.current) {
+            resumeCallOrIdle();
+            return;
+          }
+          throw new Error(`Speech transcribe failed (${sttRes.status})`);
+        }
+        const sttData = (await sttRes.json()) as { transcript: string; language_code: string };
+        const cleanTranscript = (sttData.transcript || "").trim();
+        if (!cleanTranscript) {
+          resumeCallOrIdle();
+          return;
+        }
+        setLiveTranscript(cleanTranscript);
+        setTextInput("");
+        await sendToCowork(cleanTranscript, sttData.language_code || selectedLang.code, true);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not process voice.");
+        resumeCallOrIdle();
+      }
+      return;
+    }
     try {
       const form = new FormData();
       form.append("file", blob, `studio.${ext}`);
@@ -832,6 +936,11 @@ export default function NexoraStudioPage() {
       }
     }
     setTextInput(clean);
+    if (coworkMode) {
+      setTextInput("");
+      await sendToCowork(clean, selectedLang.code === "unknown" ? "en-IN" : selectedLang.code, false);
+      return;
+    }
     setOrbState("thinking");
     setError(null);
     try {
@@ -1105,6 +1214,30 @@ export default function NexoraStudioPage() {
                 </option>
               ))}
             </select>
+            {/* Fast Voice vs Sarvam Cowork Agent toggle */}
+            <div
+              className="hidden items-center rounded-full border border-[#DEC0B8] bg-white p-0.5 text-[11px] sm:flex"
+              title="Switch between Fast Voice form-filling and stateful Sarvam Cowork Agent"
+            >
+              <button
+                type="button"
+                onClick={() => setCoworkMode(false)}
+                className={`rounded-full px-2.5 py-0.5 font-bold transition-colors ${
+                  !coworkMode ? "bg-[#973311] text-white" : "text-[#57423C] hover:bg-[#FFF1ED]"
+                }`}
+              >
+                Fast Voice
+              </button>
+              <button
+                type="button"
+                onClick={() => setCoworkMode(true)}
+                className={`rounded-full px-2.5 py-0.5 font-bold transition-colors ${
+                  coworkMode ? "bg-[#0E7C90] text-white" : "text-[#57423C] hover:bg-[#E1F3FF]"
+                }`}
+              >
+                Cowork Agent
+              </button>
+            </div>
           </div>
 
           <nav className="flex items-center gap-1.5 text-xs font-bold">
@@ -1181,6 +1314,41 @@ export default function NexoraStudioPage() {
         {/* MOBILE CHATGPT-STYLE CONVERSATION & VOICE VIEW */}
         {mobileView === "chat" && (
           <section className="flex flex-1 flex-col lg:hidden">
+            <div className="mb-2 flex items-center justify-between gap-2 sm:hidden">
+              <div className="flex items-center rounded-full border border-[#DEC0B8] bg-white p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setCoworkMode(false)}
+                  className={`rounded-full px-2.5 py-0.5 font-bold ${
+                    !coworkMode ? "bg-[#973311] text-white" : "text-[#57423C]"
+                  }`}
+                >
+                  Fast Voice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoworkMode(true)}
+                  className={`rounded-full px-2.5 py-0.5 font-bold ${
+                    coworkMode ? "bg-[#0E7C90] text-white" : "text-[#57423C]"
+                  }`}
+                >
+                  Cowork Agent
+                </button>
+              </div>
+              {coworkMode && hasCoworkSession && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    coworkSessionIdRef.current = null;
+                    setHasCoworkSession(false);
+                    setSpeakingSessionTitle(null);
+                  }}
+                  className="truncate rounded-full bg-[#E1F3FF] px-2.5 py-0.5 text-[10px] font-bold text-[#005C7A]"
+                >
+                  {speakingSessionTitle ? `${speakingSessionTitle} · New` : "New session"}
+                </button>
+              )}
+            </div>
             {chatMessages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 px-2 py-6 text-center">
                 <VoiceOrb
@@ -1366,12 +1534,38 @@ export default function NexoraStudioPage() {
                   Voice Studio
                 </h2>
                 <span
-                  className="rounded-full bg-[#DDF3E4] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F472A]"
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                    coworkMode
+                      ? "bg-[#E1F3FF] text-[#005C7A]"
+                      : "bg-[#DDF3E4] text-[#0F472A]"
+                  }`}
                   style={{ fontFamily: "var(--font-red-hat-mono), monospace" }}
                 >
-                  Sarvam Live
+                  {coworkMode ? "Cowork Live" : "Sarvam Live"}
                 </span>
               </div>
+              {coworkMode && (
+                <div className="mt-2 flex items-center justify-between rounded-lg border border-[#0E7C90]/25 bg-[#E1F3FF]/60 px-2.5 py-1.5 text-[10px] text-[#005C7A]">
+                  <span className="truncate font-bold">
+                    {speakingSessionTitle
+                      ? `Session: ${speakingSessionTitle}`
+                      : "Stateful Sarvam Cowork Agent"}
+                  </span>
+                  {hasCoworkSession && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        coworkSessionIdRef.current = null;
+                        setHasCoworkSession(false);
+                        setSpeakingSessionTitle(null);
+                      }}
+                      className="shrink-0 font-bold underline"
+                    >
+                      New
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="py-5 space-y-3">
                 <VoiceOrb
@@ -1485,7 +1679,9 @@ export default function NexoraStudioPage() {
                 className="text-center text-[10px] text-[#8B716A]"
                 style={{ fontFamily: "var(--font-red-hat-mono), monospace" }}
               >
-                Saaras v4 · Bulbul v4-flash · Sarvam-105b
+                {coworkMode
+                  ? "Sarvam Cowork · Saaras v4 · Bulbul v4-flash"
+                  : "Saaras v4 · Bulbul v4-flash · Sarvam-105b"}
               </p>
             </div>
           </section>
@@ -1932,7 +2128,9 @@ export default function NexoraStudioPage() {
           className="mt-1 text-center text-[10px] text-[#8B716A]"
           style={{ fontFamily: "var(--font-red-hat-mono), monospace" }}
         >
-          {selectedLang.label} · Saaras v4 · Bulbul v4-flash
+          {coworkMode
+            ? `${selectedLang.label} · Sarvam Cowork · Bulbul v4-flash`
+            : `${selectedLang.label} · Saaras v4 · Bulbul v4-flash`}
         </p>
       </div>
 
