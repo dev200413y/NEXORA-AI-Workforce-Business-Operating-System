@@ -6,11 +6,12 @@ when external email sending is requested -> exact latency_ms + verified Executio
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import time
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy import func, select
@@ -35,10 +36,12 @@ from app.schemas.api import (
     StudioCaptureResponse,
     StudioCommitRequest,
     StudioExtractResponse,
+    StudioImageAnalyzeOut,
     StudioReceiptStep,
 )
 
 router = APIRouter(prefix="/studio", tags=["studio"])
+_ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
 def _extract_json(text: str) -> dict[str, Any] | None:
@@ -82,9 +85,69 @@ def _parse_current_form(raw: str | dict[str, Any] | None) -> dict[str, Any] | No
     }
 
 
-def _mentions_photo(text: str) -> bool:
+def _is_creating_bill(text: str) -> bool:
     lower = text.lower()
-    return any(
+    has_bill_word = any(k in lower for k in ("bill", "invoice", "parchi", "receipt", "बिल", "पर्ची"))
+    create_word = any(
+        k in lower
+        for k in (
+            "banao",
+            "bana do",
+            "banado",
+            "create",
+            "generate",
+            "make a bill",
+            "make bill",
+            "new bill",
+            "बना दो",
+            "बनाओ",
+        )
+    )
+    return has_bill_word and create_word
+
+
+def _photo_purpose(text: str) -> str | None:
+    """Detect when user refers to a missing bill/product/general photo (NOT creating a bill)."""
+    lower = text.lower()
+    if _is_creating_bill(lower):
+        return None
+    if any(
+        k in lower
+        for k in (
+            "is bill",
+            "iss bill",
+            "bill mein",
+            "bill me",
+            "bill dekh",
+            "invoice dekh",
+            "receipt dekh",
+            "parchi dekh",
+            "kis rate",
+            "rate pe",
+            "rate kya",
+            "इस बिल",
+            "बिल में",
+            "पर्ची",
+        )
+    ):
+        return "bill"
+    if any(
+        k in lower
+        for k in (
+            "packet",
+            "mrp",
+            "expiry",
+            "batch",
+            "stock me update",
+            "stock update",
+            "product detail",
+            "barcode",
+        )
+    ) and any(
+        k in lower for k in ("photo", "phot", "pic", "image", "camera", "scan", "dekh", "फोटो")
+    ):
+        return "product"
+    if any(
         k in lower
         for k in (
             "photo",
@@ -93,12 +156,17 @@ def _mentions_photo(text: str) -> bool:
             "picture",
             "image",
             "camera",
-            "packet",
             "scan",
             "tasveer",
             "फोटो",
         )
-    )
+    ):
+        return "general"
+    return None
+
+
+def _mentions_photo(text: str) -> bool:
+    return _photo_purpose(text) is not None
 
 
 def _heuristic_extract(
@@ -107,15 +175,56 @@ def _heuristic_extract(
     has_photo: bool = False,
 ) -> dict[str, Any]:
     lower = prompt.lower()
-    if _mentions_photo(lower) and not has_photo:
+    purpose = _photo_purpose(lower)
+    if purpose and not has_photo:
         is_hi = any(
-            k in lower for k in ("kar", "dala", "daal", "dekho", "ye ", "maine", "फोटो", "है")
+            k in lower
+            for k in (
+                "kar",
+                "dala",
+                "daal",
+                "dekh",
+                "ye ",
+                "maine",
+                "is ",
+                "iss ",
+                "kis",
+                "फोटो",
+                "बिल",
+                "है",
+            )
         )
+        if purpose == "bill":
+            msg = (
+                "Abhi bill ki photo nahi mili hai — maine neeche camera khol diya hai. "
+                "Bill dikhao to saare rates padh dungi, ya bolke bata do, baat chalti rahegi!"
+                if is_hi
+                else "I haven't received the bill photo yet — I opened the camera below. "
+                "Snap or upload it to check every rate, or just tell me and we'll keep talking!"
+            )
+        elif purpose == "product":
+            msg = (
+                "Abhi product packet ki photo nahi mili — neeche camera khol diya hai. "
+                "Photo daal do ya details bol do, main stock update kar dungi!"
+                if is_hi
+                else "I haven't seen the product photo yet — I opened the camera below. "
+                "Snap it or read the details aloud and I'll keep going!"
+            )
+        else:
+            msg = (
+                "Abhi photo nahi mili — maine neeche camera khol diya hai. "
+                "Photo dikha do ya bolke bata do, main sun rahi hoon!"
+                if is_hi
+                else "No photo yet — I opened the camera below. "
+                "Show or upload it, or just describe it and keep talking!"
+            )
         return {
             "is_action": False,
             "is_update": False,
             "should_prompt_login": False,
             "needs_photo": True,
+            "photo_purpose": purpose,
+            "intent": "chat",
             "title": "",
             "task_type": "task",
             "due_label": "Today",
@@ -124,13 +233,7 @@ def _heuristic_extract(
             "email_to": None,
             "email_subject": None,
             "email_body": None,
-            "spoken_confirmation": (
-                "Abhi aapne photo upload nahi ki hai — camera button se photo daal dijiye, "
-                "main dekh ke seedha stock aur product details update kar dungi."
-                if is_hi
-                else "I haven't received a photo yet — tap the camera button below to upload one, "
-                "and I'll read it and update your stock."
-            ),
+            "spoken_confirmation": msg,
         }
     wants_login = any(
         k in lower
@@ -419,16 +522,20 @@ def _plan_with_sarvam(
         "Have a real, natural conversation — REMEMBER prior messages in the thread! "
         "If speech-to-text has a small typo (e.g. 'wilt website' -> 'build website'), infer the "
         "obvious intent gracefully instead of saying you didn't catch it! "
-        "You can answer ANY business, startup, storefront/website, product, stock, email, or "
-        "everyday question naturally AND fill/update the Smart Form when an action is requested.\n"
+        "You can answer ANY business, startup, storefront/website, product, stock, bill, email, "
+        "or everyday question naturally — AND make a structured action or bill draft when asked.\n"
         "Return ONE valid JSON object with these exact keys:\n"
-        "- is_action (boolean: TRUE if user asks to create OR modify/update a task, meeting, "
-        "reminder, follow-up, or email draft. FALSE for questions, advice, greetings, chitchat, "
-        "or general help like 'can you build a website?')\n"
+        "- intent (one of: 'action', 'bill_draft', 'chat'. Use 'bill_draft' when the user asks "
+        "to CREATE/MAKE a bill, invoice, or parchi with items/prices; 'action' for tasks, "
+        "reminders, follow-ups, or email drafts; 'chat' for questions, advice, greetings.)\n"
+        "- is_action (boolean: TRUE if intent='action'; FALSE for 'chat' or 'bill_draft'.)\n"
         "- is_update (boolean: TRUE when CURRENT SMART FORM exists and the user is changing/"
         "updating/adding fields on that same form; FALSE otherwise.)\n"
         "- should_prompt_login (boolean: TRUE ONLY when the user asks to save/keep this for "
         "later in their own account/database, or log in.)\n"
+        "- bill_draft (when intent='bill_draft', object with {customer_name, tax_rate_pct "
+        "(default 18 or 0 if bina GST/no GST), notes, items: [{description, quantity (int), "
+        "unit_price_inr (number)}]}; otherwise null.)\n"
         "- title (concise imperative action if is_action=true; KEEP existing title if user only "
         "changed another field like time/priority/contact; empty string '' if is_action=false)\n"
         "- task_type (one of: task, follow_up, reminder, gmail_draft)\n"
@@ -470,12 +577,27 @@ def _plan_with_sarvam(
             priority = str(parsed.get("priority", "medium"))
             if priority not in ("low", "medium", "high"):
                 priority = "medium"
+            raw_intent = str(parsed.get("intent") or "").strip().lower()
+            raw_bill = parsed.get("bill_draft")
+            bill_draft = raw_bill if isinstance(raw_bill, dict) else None
+            is_action = bool(parsed.get("is_action", True))
+            if raw_intent == "bill_draft" and bill_draft and bill_draft.get("items"):
+                resolved_intent = "bill_draft"
+                is_action = False
+            elif is_action:
+                resolved_intent = "action"
+            else:
+                resolved_intent = "chat"
+                bill_draft = None
             return (
                 {
-                    "is_action": bool(parsed.get("is_action", True)),
+                    "is_action": is_action,
                     "is_update": bool(parsed.get("is_update", False) and current_form),
                     "should_prompt_login": bool(parsed.get("should_prompt_login", False)),
                     "needs_photo": bool(parsed.get("needs_photo", False)),
+                    "photo_purpose": parsed.get("photo_purpose"),
+                    "intent": resolved_intent,
+                    "bill_draft": bill_draft,
                     "title": sanitize_untrusted_text(str(raw_title))[:200],
                     "task_type": task_type,
                     "due_label": str(parsed.get("due_label") or "Today")[:75],
@@ -841,13 +963,19 @@ def extract_text_to_form(
         is_update=bool(extracted.get("is_update", False)),
         should_prompt_login=bool(extracted.get("should_prompt_login", False)),
         needs_photo=bool(extracted.get("needs_photo", False)),
+        photo_purpose=extracted.get("photo_purpose"),
         intent=(
             "web_lookup"
             if extracted.get("intent") == "web_lookup"
-            else ("action" if extracted.get("is_action", True) else "chat")
+            else (
+                "bill_draft"
+                if extracted.get("intent") == "bill_draft" and extracted.get("bill_draft")
+                else ("action" if extracted.get("is_action", True) else "chat")
+            )
         ),
         source_label=extracted.get("source_label"),
         source_url=extracted.get("source_url"),
+        bill_draft=extracted.get("bill_draft"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],
@@ -916,13 +1044,19 @@ async def extract_voice_to_form(
         is_update=bool(extracted.get("is_update", False)),
         should_prompt_login=bool(extracted.get("should_prompt_login", False)),
         needs_photo=bool(extracted.get("needs_photo", False)),
+        photo_purpose=extracted.get("photo_purpose"),
         intent=(
             "web_lookup"
             if extracted.get("intent") == "web_lookup"
-            else ("action" if extracted.get("is_action", True) else "chat")
+            else (
+                "bill_draft"
+                if extracted.get("intent") == "bill_draft" and extracted.get("bill_draft")
+                else ("action" if extracted.get("is_action", True) else "chat")
+            )
         ),
         source_label=extracted.get("source_label"),
         source_url=extracted.get("source_url"),
+        bill_draft=extracted.get("bill_draft"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],
@@ -934,6 +1068,116 @@ async def extract_voice_to_form(
         spoken_confirmation=extracted["spoken_confirmation"],
         audio_base64=None,
         mime_type=None,
+    )
+
+
+@router.post("/analyze-image", response_model=StudioImageAnalyzeOut)
+async def analyze_studio_image(
+    file: UploadFile = File(...),
+    question: str = Form(default=""),
+    language_code: str = Form(default="en-IN"),
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> StudioImageAnalyzeOut:
+    """Universal Sarvam gemma4 Vision: reads bills/rates, product packets, or any photo Q&A."""
+    content_type = (file.content_type or "image/jpeg").split(";", 1)[0].strip().lower()
+    if content_type not in _ALLOWED_IMAGE_TYPES:
+        raise NexoraError(
+            f"Unsupported image type '{content_type}'. Use JPEG, PNG, or WebP.",
+            status_code=400,
+            code="unsupported_image_type",
+        )
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise NexoraError("Uploaded image is empty.", status_code=400, code="empty_image")
+    if len(image_bytes) > 8 * 1024 * 1024:
+        raise NexoraError("Image exceeds 8 MB limit.", status_code=413, code="image_too_large")
+
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        raise NexoraError(
+            "Sarvam Vision (gemma4) is not configured (missing SARVAM_API_KEY).",
+            status_code=503,
+            code="integration_not_configured",
+        )
+
+    encoded = base64.b64encode(image_bytes).decode("utf-8")
+    data_uri = f"data:{content_type};base64,{encoded}"
+    user_q = sanitize_untrusted_text(question.strip()) if question.strip() else ""
+    prompt = (
+        "Analyze this image accurately for an Indian business owner. "
+        f"User question (if any): '{user_q or 'Identify what is shown and list all key details'}'. "
+        f"Language: {language_code} (reply in Hindi/Hinglish if user spoke Hindi/Hinglish, "
+        "else clear simple English).\n"
+        "Classify the image and return ONE STRICT JSON object with exact keys:\n"
+        "- kind: one of 'bill' (invoice, receipt, supplier parchi, handwritten bill), "
+        "'product' (retail packet, box, label, bottle), or 'general' (anything else)\n"
+        "- summary: 1–3 crisp, spoken-friendly sentences answering the user's question directly "
+        "with key rates/prices/dates/findings (never guess unreadable values)\n"
+        "- bill: if kind=='bill', object {supplier (str|null), invoice_no (str|null), "
+        "date (str|null), items: [{name (str), qty (number), rate_inr (number|null), "
+        "total_inr (number|null)}], subtotal_inr (number|null), tax_inr (number|null), "
+        "total_inr (number|null)}; else null\n"
+        "- product: if kind=='product', object {name (str|null), brand (str|null), "
+        "category (str|null), mrp_inr (number|null), unit (str|null), "
+        "mfg_date (YYYY-MM-DD|null), expiry_date (YYYY-MM-DD|null), batch_no (str|null), "
+        "confidence_note (str)}; else null\n"
+        "NEVER invent numbers, dates, or rates not visibly printed. Return ONLY valid JSON."
+    )
+    started = time.perf_counter()
+    raw = SarvamLLMAdapter(settings).chat_completions(
+        model="gemma4",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": data_uri}},
+                ],
+            }
+        ],
+        temperature=0.1,
+        timeout_seconds=45.0,
+    )
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    content = str(((raw.get("choices") or [{}])[0].get("message") or {}).get("content", ""))
+    parsed = _extract_json(content) or {}
+    raw_kind = str(parsed.get("kind") or "general").lower()
+    if raw_kind == "bill":
+        kind_val: Literal["bill", "product", "general"] = "bill"
+    elif raw_kind == "product":
+        kind_val = "product"
+    else:
+        kind_val = "general"
+    bill = (
+        parsed.get("bill")
+        if kind_val == "bill" and isinstance(parsed.get("bill"), dict)
+        else None
+    )
+    product = (
+        parsed.get("product")
+        if kind_val == "product" and isinstance(parsed.get("product"), dict)
+        else None
+    )
+    summary = str(parsed.get("summary") or "I read the image — please review the details below.")
+
+    WorkspaceRepository(db, ctx.workspace.id).record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="studio.image_analyzed",
+        entity_type="image",
+        entity_id="gemma4",
+        metadata={"kind": kind_val, "latency_ms": latency_ms, "has_question": bool(user_q)},
+    )
+    db.commit()
+
+    return StudioImageAnalyzeOut(
+        kind=kind_val,
+        model="gemma4",
+        summary=summary,
+        bill=bill,
+        product=product,
+        latency_ms=latency_ms,
+        requires_human_review=True,
     )
 
 

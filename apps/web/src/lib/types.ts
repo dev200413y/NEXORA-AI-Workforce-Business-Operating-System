@@ -423,9 +423,30 @@ export interface StudioExtractResponse {
   is_update?: boolean;
   should_prompt_login?: boolean;
   needs_photo?: boolean;
-  intent?: "action" | "web_lookup" | "chat";
+  photo_purpose?: "bill" | "product" | "general" | null;
+  intent?: "action" | "web_lookup" | "bill_draft" | "chat";
   source_label?: string | null;
   source_url?: string | null;
+  bill_draft?: {
+    supplier?: string | null;
+    customer_name?: string | null;
+    invoice_no?: string | null;
+    date?: string | null;
+    tax_rate_pct?: number | null;
+    subtotal_inr?: number | null;
+    tax_inr?: number | null;
+    total_inr?: number | null;
+    notes?: string | null;
+    items: Array<{
+      name?: string;
+      description?: string;
+      qty?: number;
+      quantity?: number;
+      rate_inr?: number | null;
+      unit_price_inr?: number | null;
+      total_inr?: number | null;
+    }>;
+  } | null;
   title: string;
   task_type: "task" | "follow_up" | "reminder" | "gmail_draft";
   due_label: string;
@@ -437,4 +458,24 @@ export interface StudioExtractResponse {
   spoken_confirmation: string;
   audio_base64: string | null;
   mime_type: string | null;
+}
+
+export interface StudioImageAnalyzeOut {
+  kind: "bill" | "product" | "general";
+  model: string;
+  summary: string;
+  bill?: NonNullable<StudioExtractResponse["bill_draft"]> | null;
+  product?: {
+    name: string | null;
+    brand: string | null;
+    category: string | null;
+    mrp_inr: number | null;
+    unit: string | null;
+    mfg_date: string | null;
+    expiry_date: string | null;
+    batch_no: string | null;
+    confidence_note: string;
+  } | null;
+  latency_ms: number;
+  requires_human_review: boolean;
 }

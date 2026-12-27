@@ -561,9 +561,11 @@ class StudioExtractResponse(BaseModel):
     is_update: bool = False
     should_prompt_login: bool = False
     needs_photo: bool = False
-    intent: Literal["action", "web_lookup", "chat"] = "action"
+    photo_purpose: Literal["bill", "product", "general"] | None = None
+    intent: Literal["action", "web_lookup", "bill_draft", "chat"] = "action"
     source_label: str | None = None
     source_url: str | None = None
+    bill_draft: dict[str, Any] | None = None
     title: str
     task_type: Literal["task", "follow_up", "reminder", "gmail_draft"]
     due_label: str
@@ -575,6 +577,16 @@ class StudioExtractResponse(BaseModel):
     spoken_confirmation: str
     audio_base64: str | None = None
     mime_type: str | None = None
+
+
+class StudioImageAnalyzeOut(BaseModel):
+    kind: Literal["bill", "product", "general"]
+    model: str
+    summary: str
+    bill: dict[str, Any] | None = None
+    product: dict[str, Any] | None = None
+    latency_ms: int
+    requires_human_review: bool = True
 
 
 class StudioCommitRequest(BaseModel):
