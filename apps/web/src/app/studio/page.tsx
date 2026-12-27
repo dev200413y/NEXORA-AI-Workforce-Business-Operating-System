@@ -120,6 +120,7 @@ export default function NexoraStudioPage() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const hasScannedPhotoRef = useRef(false);
+  const chatHistoryRef = useRef<Array<{ role: "user" | "assistant"; content: string }>>([]);
 
   const pushChatTurn = (
     userText: string,
@@ -133,6 +134,11 @@ export default function NexoraStudioPage() {
       scan?: ScannedProductDraft;
     }
   ) => {
+    chatHistoryRef.current = [
+      ...chatHistoryRef.current.slice(-6),
+      { role: "user", content: userText },
+      { role: "assistant", content: replyText },
+    ];
     const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const { imageUrl, ...assistantMeta } = meta || {};
     setChatMessages((prev) => [
@@ -514,6 +520,9 @@ export default function NexoraStudioPage() {
       form.append("file", blob, `studio.${ext}`);
       form.append("language_code", selectedLang.code);
       form.append("has_photo", hasScannedPhotoRef.current ? "true" : "false");
+      if (chatHistoryRef.current.length > 0) {
+        form.append("history", JSON.stringify(chatHistoryRef.current));
+      }
       if (formStateRef.current.title.trim()) {
         form.append("current_form", JSON.stringify(formStateRef.current));
       }
@@ -814,6 +823,7 @@ export default function NexoraStudioPage() {
           language_code: selectedLang.code,
           has_photo: hasScannedPhotoRef.current,
           current_form: formStateRef.current.title.trim() ? formStateRef.current : null,
+          history: chatHistoryRef.current,
         }),
       });
       const changed = animateAutoFill(data, "text");

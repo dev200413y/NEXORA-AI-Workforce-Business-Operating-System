@@ -501,6 +501,7 @@ class StudioCaptureRequest(BaseModel):
     language_code: str = Field(default="en-IN", max_length=24)
     current_form: dict[str, Any] | None = None
     has_photo: bool = False
+    history: list[dict[str, str]] | None = None
 
 
 class ActionTaskOut(ORMModel):
