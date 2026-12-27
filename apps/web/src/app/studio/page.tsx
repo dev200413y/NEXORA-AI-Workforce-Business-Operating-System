@@ -501,7 +501,7 @@ export default function NexoraStudioPage() {
       .catch(() => resumeCallOrIdle());
   };
 
-  const processVoiceBlob = async (blob: Blob) => {
+  const processVoiceBlob = async (blob: Blob, ext = "webm") => {
     if (!liveCallRef.current && blob.size < 1200) {
       setOrbState("idle");
       return;
@@ -510,7 +510,7 @@ export default function NexoraStudioPage() {
     setError(null);
     try {
       const form = new FormData();
-      form.append("file", blob, "studio.webm");
+      form.append("file", blob, `studio.${ext}`);
       form.append("language_code", selectedLang.code);
       form.append("has_photo", hasScannedPhotoRef.current ? "true" : "false");
       if (formStateRef.current.title.trim()) {
@@ -590,7 +590,13 @@ export default function NexoraStudioPage() {
     clearBargeInAndNudge();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+          sampleRate: 16000,
+        },
       });
       streamRef.current = stream;
       const audioCtx = new AudioContext();
@@ -601,7 +607,22 @@ export default function NexoraStudioPage() {
       audioCtxRef.current = audioCtx;
       const td = new Uint8Array(analyser.fftSize);
 
-      const recorder = new MediaRecorder(stream);
+      // Pick a browser-supported audio format so Saaras v4 always receives valid headers.
+      const preferredMime = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ].find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+      const actualMime = recorder.mimeType || preferredMime || "audio/webm";
+      const fileExt = actualMime.includes("mp4")
+        ? "mp4"
+        : actualMime.includes("ogg")
+          ? "ogg"
+          : "webm";
       chunksRef.current = [];
       let discardBecauseNudge = false;
 
@@ -628,24 +649,29 @@ export default function NexoraStudioPage() {
           resumeCallOrIdle();
           return;
         }
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        void processVoiceBlob(blob);
+        const blob = new Blob(chunksRef.current, { type: actualMime });
+        void processVoiceBlob(blob, fileExt);
       };
 
       speechStartedRef.current = false;
       listenStartedAtRef.current = Date.now();
       lastVoiceAtRef.current = Date.now();
 
-      // Adaptive room noise-floor calibration (first 450 ms) using RMS time-domain energy.
+      // Adaptive room noise-floor calibration (first 380 ms) using RMS time-domain energy.
       const noiseSamples: number[] = [];
-      let threshold = 0.34;
+      let threshold = 0.24;
       let speechOnsetAt: number | null = null;
       let quietDipFrames = 0;
 
-      // Proactive nudge if user stays completely silent for 8s on an active call (once).
+      // Proactive nudge if user stays completely silent for 10s on an active call (once).
       if (!nudgedOnceRef.current) {
         nudgeTimerRef.current = window.setTimeout(() => {
-          if (liveCallRef.current && !speechStartedRef.current && recorder.state === "recording") {
+          if (
+            liveCallRef.current &&
+            !speechStartedRef.current &&
+            speechOnsetAt === null &&
+            recorder.state === "recording"
+          ) {
             nudgedOnceRef.current = true;
             discardBecauseNudge = true;
             recorder.stop();
@@ -655,7 +681,7 @@ export default function NexoraStudioPage() {
                 : "I am still here. Tell me any task, follow-up, or email draft to prepare.";
             void speakQuickNudge(msg);
           }
-        }, 8000);
+        }, 10000);
       }
 
       const tick = () => {
@@ -672,19 +698,21 @@ export default function NexoraStudioPage() {
         const now = Date.now();
         const elapsed = now - listenStartedAtRef.current;
 
-        if (elapsed < 450) {
-          noiseSamples.push(rms);
-          const avgNoise = noiseSamples.reduce((a, b) => a + b, 0) / Math.max(1, noiseSamples.length);
-          // Strong floor so clicks, keyboard taps, breaths, and fan hum don't trip listening.
-          threshold = Math.min(0.68, Math.max(0.32, avgNoise * 2.8 + 0.16));
+        if (elapsed < 380) {
+          // Ignore sudden bumps > 0.45 during calibration so threshold never locks too high.
+          if (rms < 0.45) noiseSamples.push(rms);
+          const avgNoise = noiseSamples.length
+            ? noiseSamples.reduce((a, b) => a + b, 0) / noiseSamples.length
+            : 0.05;
+          threshold = Math.min(0.55, Math.max(0.22, avgNoise * 2.4 + 0.11));
           setMicThreshold(threshold);
         } else if (!speechStartedRef.current) {
           if (rms > threshold) {
             quietDipFrames = 0;
             if (speechOnsetAt === null) {
               speechOnsetAt = now;
-            } else if (now - speechOnsetAt >= 180) {
-              // Require >=180ms sustained voice so micro-noises never stop recording.
+            } else if (now - speechOnsetAt >= 120) {
+              // Balanced >=120ms onset: ignores clicks/fan while catching normal soft speech!
               speechStartedRef.current = true;
               nudgedOnceRef.current = false;
               lastVoiceAtRef.current = now;
@@ -693,25 +721,26 @@ export default function NexoraStudioPage() {
             }
           } else {
             quietDipFrames += 1;
-            if (quietDipFrames >= 2) speechOnsetAt = null;
+            if (quietDipFrames >= 3) speechOnsetAt = null;
           }
-        } else if (rms > threshold * 0.82) {
-          // Slight hysteresis so softer trailing syllables don't cut off mid-word.
+        } else if (rms > threshold * 0.78) {
+          // Generous hysteresis so softer trailing words never clip mid-sentence.
           lastVoiceAtRef.current = now;
         }
 
         const silenceMs = now - lastVoiceAtRef.current;
-        // Balanced phone-call pause (950ms) after real sustained speech.
+        // Comfortable natural phone pause (1100ms) after real speech so nothing cuts off.
         if (
           recorder.state === "recording" &&
-          ((speechStartedRef.current && silenceMs > 950) || elapsed > 28000)
+          ((speechStartedRef.current && silenceMs > 1100) || elapsed > 28000)
         ) {
           recorder.stop();
           return;
         }
         rafRef.current = requestAnimationFrame(tick);
       };
-      recorder.start();
+      // Flush audio chunks every 250ms for rock-solid decoding across Chrome/Safari/Android.
+      recorder.start(250);
       recorderRef.current = recorder;
       setOrbState("listening");
       tick();
