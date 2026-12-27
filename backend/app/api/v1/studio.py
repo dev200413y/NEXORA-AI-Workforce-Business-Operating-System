@@ -1188,6 +1188,184 @@ def update_task(
     return ActionTaskOut.model_validate(task)
 
 
+def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | None:
+    """Detect voice requests to start a Live Video Call or open an app/site with prefill."""
+    from urllib.parse import quote_plus
+
+    low = prompt.lower().strip()
+    is_hi = any(
+        k in low for k in ("khol", "chalu", "karo", "bhej", "likh", "dikhao", "वीडियो", "खोल")
+    )
+
+    # 1. Start Gemini Live-style Video Call directly by voice
+    if any(
+        k in low
+        for k in (
+            "video call",
+            "videocall",
+            "live video",
+            "cam call",
+            "camera call",
+            "वीडियो कॉल",
+        )
+    ):
+        return {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": False,
+            "intent": "open_video_call",
+            "open_action": None,
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "spoken_confirmation": (
+                "Live video call chalu kar rahi hoon — camera ke saamne dikhao aur bolo!"
+                if is_hi
+                else "Starting live video call — show anything to the camera and speak!"
+            ),
+        }
+
+    open_verbs = (
+        "open",
+        "launch",
+        "khol",
+        "kholo",
+        "khole",
+        "go to",
+        "take me",
+        "chalao",
+        "dikhao",
+        "message",
+        "whatsapp",
+        "whatapp",
+        "खोल",
+        "चलाओ",
+    )
+    if not any(v in low for v in open_verbs):
+        return None
+
+    # 2. WhatsApp prefilled message (honest: never claims auto-sent!)
+    if any(k in low for k in ("whatsapp", "whatapp", "whats app", "व्हाट्सऐप")):
+        phone_match = re.search(r"\b(\d{10,12})\b", prompt)
+        phone = phone_match.group(1) if phone_match else ""
+        if len(phone) == 10:
+            phone = f"91{phone}"
+        msg_match = re.search(
+            r"(?:message|msg|likho|likh|ki|saying|send|text)\s+(.+)$",
+            prompt,
+            re.IGNORECASE,
+        )
+        msg = msg_match.group(1).strip(" .\"'") if msg_match else ""
+        wa_url = f"https://wa.me/{phone}" + (f"?text={quote_plus(msg)}" if msg else "")
+        return {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": False,
+            "intent": "open_app",
+            "open_action": {
+                "app_name": "WhatsApp",
+                "label": "Open WhatsApp",
+                "url": wa_url,
+                "target": "external",
+                "prefilled_text": msg or None,
+                "note": "Pre-filled draft — review & press Send yourself.",
+            },
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "spoken_confirmation": (
+                "WhatsApp ready hai! Neeche button dabake message check aur send kar do."
+                if is_hi
+                else "WhatsApp link is ready below — tap Open WhatsApp to review and send."
+            ),
+        }
+
+    # 3. External productivity apps (Drive, Gmail, Calendar, YouTube, Maps)
+    ext_map = [
+        (("google drive", "drive"), "Google Drive", "https://drive.google.com"),
+        (("gmail", "email app", "inbox"), "Gmail", "https://mail.google.com"),
+        (("calendar", "google calendar"), "Google Calendar", "https://calendar.google.com"),
+        (("google maps", "maps"), "Google Maps", "https://www.google.com/maps"),
+        (("youtube",), "YouTube", "https://www.youtube.com"),
+    ]
+    for keys, name, url in ext_map:
+        if any(k in low for k in keys):
+            if name == "YouTube":
+                q_match = re.search(r"(?:youtube|search|pe|par|play)\s+(.+)$", prompt, re.I)
+                if q_match:
+                    q_text = re.sub(
+                        r"\b(open|kholo|khol|chalao|play|pe|par|on)\b",
+                        "",
+                        q_match.group(1),
+                        flags=re.I,
+                    ).strip()
+                    if len(q_text) >= 2:
+                        url = f"https://www.youtube.com/results?search_query={quote_plus(q_text)}"
+            return {
+                "is_action": False,
+                "is_update": False,
+                "should_prompt_login": False,
+                "needs_photo": False,
+                "intent": "open_app",
+                "open_action": {
+                    "app_name": name,
+                    "label": f"Open {name}",
+                    "url": url,
+                    "target": "external",
+                    "prefilled_text": None,
+                    "note": "Opens securely in a new tab.",
+                },
+                "title": "",
+                "task_type": "task",
+                "due_label": "Today",
+                "priority": "medium",
+                "spoken_confirmation": (
+                    f"{name} ka button neeche ready hai — tap karke khol lo!"
+                    if is_hi
+                    else f"{name} is ready below — tap to open it in a new tab!"
+                ),
+            }
+
+    # 4. Internal NEXORA pages
+    internal_map = [
+        (("admin access", "admin", "vyapar", "gst", "khata"), "Admin Access", "/vyapar"),
+        (("knowledge base", "knowledge", "docs"), "Knowledge Base", "/knowledge"),
+        (("live shop", "storefront", "my store"), "Live Shop", f"/store/{workspace_slug}"),
+        (("inventory", "stock"), "Inventory", "/inventory"),
+        (("approval", "approvals"), "Approvals", "/approvals"),
+        (("overview", "dashboard", "workspace"), "Workspace Overview", "/overview"),
+    ]
+    for keys, name, path in internal_map:
+        if any(k in low for k in keys):
+            return {
+                "is_action": False,
+                "is_update": False,
+                "should_prompt_login": False,
+                "needs_photo": False,
+                "intent": "open_app",
+                "open_action": {
+                    "app_name": name,
+                    "label": f"Open {name}",
+                    "url": path,
+                    "target": "internal",
+                    "prefilled_text": None,
+                    "note": "Opens right inside NEXORA.",
+                },
+                "title": "",
+                "task_type": "task",
+                "due_label": "Today",
+                "priority": "medium",
+                "spoken_confirmation": (
+                    f"{name} khol rahi hoon!" if is_hi else f"Opening {name} now!"
+                ),
+            }
+    return None
+
+
 def _dispatch_studio_turn(
     *,
     prompt: str,
@@ -1198,7 +1376,11 @@ def _dispatch_studio_turn(
     ctx: TenantContext,
     db: Session,
 ) -> tuple[dict[str, Any], str, str]:
-    """Unified Studio router: glm5.3 Store Builder, Khata Ledger, Live Web, Vision Guard, Chat."""
+    """Unified Studio router: open-app/video, glm5.3 builder, Khata, Web, Vision, RAG Chat."""
+    open_res = _detect_open_action(prompt, ctx.workspace.slug)
+    if open_res is not None:
+        return open_res, "live_guard", "action-launcher"
+
     if _is_store_builder_prompt(prompt):
         data, mod, _ = generate_store_with_glm(
             prompt=prompt,
@@ -1300,7 +1482,11 @@ def extract_text_to_form(
         if extracted.get("needs_photo")
         else None,
         intent=(
-            "store_builder"
+            "open_video_call"
+            if extracted.get("intent") == "open_video_call"
+            else "open_app"
+            if extracted.get("intent") == "open_app"
+            else "store_builder"
             if extracted.get("intent") == "store_builder"
             else "khata_entry"
             if extracted.get("intent") == "khata_entry"
@@ -1318,6 +1504,7 @@ def extract_text_to_form(
         store_config=extracted.get("store_config"),
         storefront_path=extracted.get("storefront_path"),
         khata_entry=extracted.get("khata_entry"),
+        open_action=extracted.get("open_action"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],
@@ -1392,7 +1579,11 @@ async def extract_voice_to_form(
         if extracted.get("needs_photo")
         else None,
         intent=(
-            "store_builder"
+            "open_video_call"
+            if extracted.get("intent") == "open_video_call"
+            else "open_app"
+            if extracted.get("intent") == "open_app"
+            else "store_builder"
             if extracted.get("intent") == "store_builder"
             else "khata_entry"
             if extracted.get("intent") == "khata_entry"
@@ -1410,6 +1601,7 @@ async def extract_voice_to_form(
         store_config=extracted.get("store_config"),
         storefront_path=extracted.get("storefront_path"),
         khata_entry=extracted.get("khata_entry"),
+        open_action=extracted.get("open_action"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],

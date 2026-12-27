@@ -424,9 +424,25 @@ export interface StudioExtractResponse {
   should_prompt_login?: boolean;
   needs_photo?: boolean;
   photo_purpose?: "bill" | "product" | "general" | null;
-  intent?: "action" | "web_lookup" | "bill_draft" | "store_builder" | "khata_entry" | "chat";
+  intent?:
+    | "action"
+    | "web_lookup"
+    | "bill_draft"
+    | "store_builder"
+    | "khata_entry"
+    | "open_app"
+    | "open_video_call"
+    | "chat";
   source_label?: string | null;
   source_url?: string | null;
+  open_action?: {
+    app_name: string;
+    label: string;
+    url: string;
+    target: "external" | "internal";
+    prefilled_text?: string | null;
+    note?: string | null;
+  } | null;
   storefront_path?: string | null;
   store_config?: StoreConfigData | null;
   khata_entry?: {

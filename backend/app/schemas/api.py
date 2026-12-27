@@ -563,7 +563,14 @@ class StudioExtractResponse(BaseModel):
     needs_photo: bool = False
     photo_purpose: Literal["bill", "product", "general"] | None = None
     intent: Literal[
-        "action", "web_lookup", "bill_draft", "store_builder", "khata_entry", "chat"
+        "action",
+        "web_lookup",
+        "bill_draft",
+        "store_builder",
+        "khata_entry",
+        "open_app",
+        "open_video_call",
+        "chat",
     ] = "action"
     source_label: str | None = None
     source_url: str | None = None
@@ -571,6 +578,7 @@ class StudioExtractResponse(BaseModel):
     store_config: dict[str, Any] | None = None
     storefront_path: str | None = None
     khata_entry: dict[str, Any] | None = None
+    open_action: dict[str, Any] | None = None
     title: str
     task_type: Literal["task", "follow_up", "reminder", "gmail_draft"]
     due_label: str

@@ -10,10 +10,14 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
+  FileUp,
+  ImagePlus,
   ListChecks,
   Loader2,
   Mail,
   Mic,
+  Plus,
   Send,
   Square,
   UserCheck,
@@ -102,6 +106,14 @@ interface ChatItem {
   bill?: { mode: "scanned" | "draft"; data: StudioBillData };
   storeArtifact?: { config: StoreConfigData; storefrontPath: string };
   khataSaved?: { party_name: string; entry_type: string; amount_inr: number };
+  openAction?: {
+    app_name: string;
+    label: string;
+    url: string;
+    target: "external" | "internal";
+    prefilled_text?: string | null;
+    note?: string | null;
+  };
   productScan?: ScannedProductDraft;
   scanPreviewUrl?: string;
 }
@@ -147,6 +159,9 @@ export default function NexoraStudioPage() {
   // Non-blocking half-screen Camera & Upload sheet + Gemini Live-style video call
   const [cameraOpen, setCameraOpen] = useState(false);
   const [videoCallOpen, setVideoCallOpen] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const docUploadRef = useRef<HTMLInputElement | null>(null);
+  const imgUploadRef = useRef<HTMLInputElement | null>(null);
   const [cameraPurpose, setCameraPurpose] = useState<"bill" | "product" | "general" | null>(null);
   const [pendingPhotoQuestion, setPendingPhotoQuestion] = useState("");
   const [analyzingImage, setAnalyzingImage] = useState(false);
@@ -467,7 +482,11 @@ export default function NexoraStudioPage() {
         : data.photo_purpose === "product"
           ? "Product photo needed"
           : "Photo needed"
-      : data.intent === "store_builder"
+      : data.intent === "open_video_call"
+        ? "Starting Live Video"
+        : data.intent === "open_app" && data.open_action
+          ? data.open_action.app_name
+          : data.intent === "store_builder"
         ? `Storefront · ${data.model_id}`
         : data.intent === "khata_entry"
           ? "Khata saved"
@@ -505,8 +524,18 @@ export default function NexoraStudioPage() {
             : undefined,
         khataSaved:
           data.intent === "khata_entry" && data.khata_entry ? data.khata_entry : undefined,
+        openAction:
+          data.intent === "open_app" && data.open_action ? data.open_action : undefined,
       }
     );
+
+    // Voice command: "video call chalu karo" -> auto-open full-screen Gemini Live video call!
+    if (data.intent === "open_video_call") {
+      endLiveCall();
+      setCameraOpen(false);
+      setVideoCallOpen(true);
+      return;
+    }
 
     // Non-blocking half-screen camera drawer! Mic stays live so user can keep talking!
     if (data.needs_photo) {
@@ -937,6 +966,50 @@ export default function NexoraStudioPage() {
     );
   };
 
+  const uploadKnowledgeFile = async (file: File) => {
+    if (!user) {
+      try {
+        await demoLogin("retail");
+      } catch {
+        setError("Connecting to NEXORA backend — please try again.");
+        return;
+      }
+    }
+    setAnalyzingImage(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const token = getStoredToken();
+      const res = await fetch(`${API_BASE}/api/v1/knowledge/upload`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
+        body: form,
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        throw new Error(err?.error?.message || `File upload failed (${res.status})`);
+      }
+      const doc = (await res.json()) as {
+        doc_code: string;
+        title: string;
+        section_count: number;
+        embedding_model: string;
+      };
+      const reply = `Indexed '${doc.title}' (${doc.doc_code}, ${doc.section_count} sections) into Knowledge Base! Ask me anything from it now.`;
+      pushTurn(
+        { text: `Uploaded file: ${file.name}` },
+        { text: reply, badge: `Knowledge · ${doc.embedding_model}` }
+      );
+      streamSpokenText(reply, "en-IN");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload file.");
+    } finally {
+      setAnalyzingImage(false);
+    }
+  };
+
   const markDone = async (id: string) => {
     try {
       await apiRequest(`/api/v1/studio/tasks/${id}`, {
@@ -1271,6 +1344,37 @@ export default function NexoraStudioPage() {
                     </div>
                   )}
 
+                  {/* Inline Artifact: Smart App / WhatsApp / Drive Launcher Card */}
+                  {msg.openAction && (
+                    <div className="mt-2 w-full max-w-sm space-y-2 rounded-2xl border border-[#DEC0B8] bg-[#FFFBF9] p-3.5 text-xs shadow-xs">
+                      {msg.openAction.prefilled_text && (
+                        <p className="rounded-lg border border-[#F0DCD6] bg-white px-2.5 py-1.5 text-[11px] text-[#241916]">
+                          &ldquo;{msg.openAction.prefilled_text}&rdquo;
+                        </p>
+                      )}
+                      {msg.openAction.target === "internal" ? (
+                        <Link
+                          href={msg.openAction.url}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#241916] px-4 py-2 text-xs font-bold text-white hover:bg-[#3B2E2B]"
+                        >
+                          {msg.openAction.label} <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : (
+                        <a
+                          href={msg.openAction.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#1E9E5A] px-4 py-2 text-xs font-bold text-white hover:bg-[#178249]"
+                        >
+                          {msg.openAction.label} <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                      {msg.openAction.note && (
+                        <p className="text-[10px] text-[#6F5A53]">{msg.openAction.note}</p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Inline Artifact: Live glm5.3 Storefront Preview */}
                   {msg.storeArtifact && (
                     <StudioStoreArtifact
@@ -1364,25 +1468,111 @@ export default function NexoraStudioPage() {
             </div>
           )}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendText();
-            }}
-            className="flex items-center gap-2 rounded-full border border-[#DEC0B8] bg-white px-2.5 py-1.5 shadow-[0_10px_28px_-14px_rgba(29,22,20,0.22)]"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setCameraPurpose("general");
-                setCameraOpen(true);
+          <div className="relative">
+            <input
+              ref={imgUploadRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/*"
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (!picked) return;
+                void analyzeImage(picked, URL.createObjectURL(picked));
               }}
-              aria-label="Open camera or upload photo"
-              title="Scan bill, product packet, or any photo"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFF1ED] text-[#D94E2A] transition hover:bg-[#FFE4DD] active:scale-95"
+            />
+            <input
+              ref={docUploadRef}
+              type="file"
+              accept=".txt,.md,.markdown,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (!picked) return;
+                void uploadKnowledgeFile(picked);
+              }}
+            />
+
+            {attachMenuOpen && (
+              <div className="absolute bottom-14 left-0 z-30 w-64 space-y-1 rounded-2xl border border-[#DEC0B8] bg-white p-2 text-xs shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false);
+                    imgUploadRef.current?.click();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-semibold text-[#241916] hover:bg-[#FFF1ED]"
+                >
+                  <ImagePlus className="h-4 w-4 text-[#D94E2A]" />
+                  <span>Upload photo / bill / packet</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false);
+                    docUploadRef.current?.click();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-semibold text-[#241916] hover:bg-[#FFF1ED]"
+                >
+                  <FileUp className="h-4 w-4 text-[#0E7C90]" />
+                  <span>Upload file (.txt, .md, .csv)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false);
+                    setCameraPurpose("general");
+                    setCameraOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-semibold text-[#241916] hover:bg-[#FFF1ED]"
+                >
+                  <Camera className="h-4 w-4 text-[#9A5B13]" />
+                  <span>Open half-screen camera</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false);
+                    endLiveCall();
+                    setCameraOpen(false);
+                    if (audioOutRef.current) {
+                      audioOutRef.current.volume = 1.0;
+                      audioOutRef.current.muted = false;
+                      audioOutRef.current.src =
+                        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+                      void audioOutRef.current.play().catch(() => {});
+                    }
+                    setVideoCallOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-semibold text-[#241916] hover:bg-[#E1F3FF]"
+                >
+                  <Video className="h-4 w-4 text-[#0E7C90]" />
+                  <span>Start Live Video Call</span>
+                </button>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendText();
+              }}
+              className="flex items-center gap-2 rounded-full border border-[#DEC0B8] bg-white px-2.5 py-1.5 shadow-[0_10px_28px_-14px_rgba(29,22,20,0.22)]"
             >
-              <Camera className="h-4.5 w-4.5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setAttachMenuOpen((v) => !v)}
+                aria-label="Add photo, file, or camera"
+                title="Upload file, photo, scan bill, or start video call"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+                  attachMenuOpen
+                    ? "bg-[#241916] text-white"
+                    : "bg-[#FFF1ED] text-[#D94E2A] hover:bg-[#FFE4DD]"
+                }`}
+              >
+                <Plus className={`h-5 w-5 transition-transform ${attachMenuOpen ? "rotate-45" : ""}`} />
+              </button>
             <input
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
@@ -1440,7 +1630,8 @@ export default function NexoraStudioPage() {
                 <Mic className="h-4 w-4" />
               )}
             </button>
-          </form>
+            </form>
+          </div>
 
           <p
             className="text-center text-[10px] text-[#8B716A]"
