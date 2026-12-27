@@ -973,8 +973,8 @@ export default function NexoraStudioPage() {
 
   return (
     <div
-      className="flex h-[100dvh] flex-col overflow-hidden bg-[#FFF8F6] text-[#241916] lg:block lg:h-auto lg:min-h-screen lg:overflow-visible"
-      style={{ fontFamily: "var(--font-pt-sans), sans-serif" }}
+      className="flex h-[100dvh] flex-col overflow-hidden bg-[#FBF7F4] text-[#1D1614] lg:block lg:h-auto lg:min-h-screen lg:overflow-visible"
+      style={{ fontFamily: "var(--font-pt-sans), var(--font-devanagari), sans-serif" }}
     >
       <audio ref={audioOutRef} className="hidden" />
       <input
@@ -990,18 +990,28 @@ export default function NexoraStudioPage() {
         }}
       />
 
-      {/* Minimal Stationery Header (ChatGPT-app compact bar on mobile!) */}
-      <header className="shrink-0 sticky top-0 z-20 flex flex-col border-b border-[#DEC0B8] bg-[#FFF8F6]/95 backdrop-blur-sm">
-        <div className="flex h-13 items-center justify-between gap-2 px-3 py-2 sm:px-6">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="text-lg font-bold tracking-tight text-[#973311] sm:text-2xl"
-              style={{ fontFamily: "var(--font-gelasio), serif" }}
-            >
-              NEXORA
-            </span>
-            <span className="hidden truncate text-xs text-[#57423C] xl:inline">
-              Stop procrastinating. Say it once—watch it get done.
+      {/* Unified Brand Header matching new NEXORA showcase */}
+      <header className="shrink-0 sticky top-0 z-20 flex flex-col border-b border-[#E9DCD5] bg-[#FBF7F4]/95 backdrop-blur-md">
+        <div className="flex h-14 items-center justify-between gap-2 px-3 py-2 sm:px-6">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link href="/" className="flex items-center gap-2">
+              <span className="h-8 w-8 overflow-hidden rounded-xl border border-[#E9DCD5] bg-[#FBF7F4] shadow-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/nexora-hero-bot.jpg"
+                  alt="NEXORA"
+                  className="h-full w-full object-cover"
+                />
+              </span>
+              <span
+                className="text-lg font-extrabold tracking-tight text-[#141110] sm:text-xl"
+                style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+              >
+                NEXORA
+              </span>
+            </Link>
+            <span className="hidden truncate text-xs text-[#6F5A53] xl:inline">
+              Say it once. Watch it run.
             </span>
             {/* Mobile compact language picker */}
             <select
@@ -1106,7 +1116,7 @@ export default function NexoraStudioPage() {
                 <div className="space-y-1">
                   <p
                     className="text-xl font-bold text-[#241916]"
-                    style={{ fontFamily: "var(--font-gelasio), serif" }}
+                    style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
                   >
                     Boliye, kya karna hai?
                   </p>
@@ -1265,7 +1275,7 @@ export default function NexoraStudioPage() {
               <div className="flex items-center justify-between">
                 <h2
                   className="text-lg font-semibold text-[#241916]"
-                  style={{ fontFamily: "var(--font-gelasio), serif" }}
+                  style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
                 >
                   Voice Studio
                 </h2>
@@ -1411,7 +1421,7 @@ export default function NexoraStudioPage() {
                 <div>
                   <h2
                     className="text-lg font-semibold text-[#241916]"
-                    style={{ fontFamily: "var(--font-gelasio), serif" }}
+                    style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
                   >
                     Smart Action Form
                   </h2>
@@ -1570,7 +1580,7 @@ export default function NexoraStudioPage() {
               <div className="flex items-center justify-between border-b border-[#DEC0B8] bg-[#FFF1ED]/60 px-4 py-2.5">
                 <h3
                   className="text-sm font-semibold text-[#241916]"
-                  style={{ fontFamily: "var(--font-gelasio), serif" }}
+                  style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
                 >
                   Today&apos;s Execution Queue ({filteredTasks.length})
                 </h3>
