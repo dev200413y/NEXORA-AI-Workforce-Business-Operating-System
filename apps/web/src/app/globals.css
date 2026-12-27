@@ -36,3 +36,25 @@ body {
 * {
   border-color: rgb(var(--nx-border));
 }
+
+@keyframes nx-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes nx-mic-ring {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.nx-float {
+  animation: nx-float 4.8s ease-in-out infinite;
+}
+
+.nx-mic-ring {
+  animation: nx-mic-ring 1.8s cubic-bezier(0.2, 0.7, 0.1, 1) infinite;
+}
+
+.scroll-smooth-nx {
+  scroll-behavior: smooth;
+}
