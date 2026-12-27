@@ -8,6 +8,7 @@ from app.api.v1 import (
     agent,
     approvals,
     auth,
+    builder,
     cowork,
     creator,
     crm,
@@ -18,6 +19,7 @@ from app.api.v1 import (
     samvaad,
     studio,
     voice,
+    vyapar,
 )
 
 api_v1_router = APIRouter(prefix="/api/v1")
@@ -34,3 +36,5 @@ api_v1_router.include_router(finance.router)
 api_v1_router.include_router(studio.router)
 api_v1_router.include_router(samvaad.router)
 api_v1_router.include_router(cowork.router)
+api_v1_router.include_router(builder.router)
+api_v1_router.include_router(vyapar.router)

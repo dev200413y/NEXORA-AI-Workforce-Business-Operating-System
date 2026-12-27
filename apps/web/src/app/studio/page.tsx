@@ -25,6 +25,7 @@ import { useAuth } from "@/components/auth-provider";
 import { HalfScreenCameraSheet } from "@/components/half-screen-camera-sheet";
 import { StudioBillCard, type StudioBillData } from "@/components/studio-bill-card";
 import { StudioLoginModal } from "@/components/studio-login-modal";
+import { StudioStoreArtifact } from "@/components/studio-store-artifact";
 import {
   StudioProductScanCard,
   type ScannedProductDraft,
@@ -34,6 +35,7 @@ import { apiRequest, ApiError, formatRelativeTime, getStoredToken } from "@/lib/
 import type {
   ActionTask,
   Paginated,
+  StoreConfigData,
   StudioCaptureResponse,
   StudioExtractResponse,
   StudioImageAnalyzeOut,
@@ -93,11 +95,17 @@ interface ChatItem {
   photoPurpose?: "bill" | "product" | "general" | null;
   actionDraft?: InlineActionDraft;
   bill?: { mode: "scanned" | "draft"; data: StudioBillData };
+  storeArtifact?: { config: StoreConfigData; storefrontPath: string };
+  khataSaved?: { party_name: string; entry_type: string; amount_inr: number };
   productScan?: ScannedProductDraft;
   scanPreviewUrl?: string;
 }
 
 const STARTERS = [
+  {
+    label: "Build store website (glm5.3)",
+    prompt: "Meri organic kirana store ki website bana do — sage green theme, 30 min delivery",
+  },
   {
     label: "Check supplier bill rates",
     prompt: "Is bill mein dekh kis rate pe saman aaya",
@@ -107,11 +115,7 @@ const STARTERS = [
     prompt: "Ramesh ko 5 biscuit 10 rupaye aur 2 tel 140 rupaye ka bill bana do",
   },
   {
-    label: "Schedule a follow-up",
-    prompt: "Kal subah 10 baje Rohan ko LED quote ka follow-up yaad dilana",
-  },
-  {
-    label: "Live weather lookup",
+    label: "Live weather + news",
     prompt: "Delhi mein abhi weather kitna hai?",
   },
 ];
@@ -429,17 +433,21 @@ export default function NexoraStudioPage() {
         : data.photo_purpose === "product"
           ? "Product photo needed"
           : "Photo needed"
-      : data.intent === "web_lookup"
-        ? data.source_label || "Live web"
-        : data.intent === "bill_draft"
-          ? "Draft bill"
-          : data.is_action === false
-            ? data.provider_mode === "live_sarvam"
-              ? "Sarvam Live"
-              : "Reply"
-            : data.is_update
-              ? "Updated in place"
-              : data.task_type.replace("_", " ");
+      : data.intent === "store_builder"
+        ? `Storefront · ${data.model_id}`
+        : data.intent === "khata_entry"
+          ? "Khata saved"
+          : data.intent === "web_lookup"
+            ? data.source_label || "Live web"
+            : data.intent === "bill_draft"
+              ? "Draft bill"
+              : data.is_action === false
+                ? data.provider_mode === "live_sarvam"
+                  ? "Sarvam Live"
+                  : "Reply"
+                : data.is_update
+                  ? "Updated in place"
+                  : data.task_type.replace("_", " ");
 
     pushTurn(
       { text: data.transcript },
@@ -457,6 +465,12 @@ export default function NexoraStudioPage() {
           data.intent === "bill_draft" && data.bill_draft
             ? { mode: "draft", data: data.bill_draft }
             : undefined,
+        storeArtifact:
+          data.intent === "store_builder" && data.store_config && data.storefront_path
+            ? { config: data.store_config, storefrontPath: data.storefront_path }
+            : undefined,
+        khataSaved:
+          data.intent === "khata_entry" && data.khata_entry ? data.khata_entry : undefined,
       }
     );
 
@@ -957,6 +971,12 @@ export default function NexoraStudioPage() {
             Tasks ({tasks.length})
           </button>
           <Link
+            href="/vyapar"
+            className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1.5 text-[11px] text-[#0E7C90] hover:bg-[#E1F3FF] sm:inline-flex"
+          >
+            Vyapar <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
             href="/store/kaveri-retail-demo"
             className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-[#FFF1ED] px-3 py-1.5 text-[11px] text-[#973311] sm:inline-flex"
           >
@@ -1200,6 +1220,26 @@ export default function NexoraStudioPage() {
                         </button>
                       )}
                     </div>
+                  )}
+
+                  {/* Inline Artifact: Live glm5.3 Storefront Preview */}
+                  {msg.storeArtifact && (
+                    <StudioStoreArtifact
+                      config={msg.storeArtifact.config}
+                      storefrontPath={msg.storeArtifact.storefrontPath}
+                    />
+                  )}
+
+                  {/* Inline Artifact: Party Khata Ledger Confirmation */}
+                  {msg.khataSaved && (
+                    <Link
+                      href="/vyapar"
+                      className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#1B6E43]/30 bg-[#DDF3E4] px-3.5 py-1 text-[11px] font-bold text-[#0F472A]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Khata: {msg.khataSaved.party_name} · ₹{msg.khataSaved.amount_inr} (
+                      {msg.khataSaved.entry_type.replace("_", " ")}) → View Ledger
+                    </Link>
                   )}
 
                   {/* Inline Artifact: Bill Rates (Vision) or Voice Bill Builder */}

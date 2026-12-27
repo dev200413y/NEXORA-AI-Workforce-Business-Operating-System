@@ -28,6 +28,7 @@ from app.core.errors import NexoraError
 from app.models.business import Product, SupportTicket
 from app.models.tasks import ActionTask
 from app.models.tenancy import Workspace
+from app.models.vyapar import StoreConfig
 from app.repositories.workspace_repo import WorkspaceRepository
 
 router = APIRouter(tags=["samvaad"])
@@ -466,6 +467,7 @@ def get_public_storefront(
             }
         )
 
+    store_cfg = db.scalar(select(StoreConfig).where(StoreConfig.workspace_id == ws.id))
     return {
         "shop_name": ws.name,
         "shop_slug": ws.slug,
@@ -477,5 +479,24 @@ def get_public_storefront(
         "product_count": len(items),
         "low_stock_count": low_stock_count,
         "expiring_count": expiring_count,
+        "store_config": (
+            {
+                "hero_headline": store_cfg.hero_headline,
+                "tagline": store_cfg.tagline,
+                "business_type": store_cfg.business_type,
+                "primary_color": store_cfg.primary_color,
+                "bg_color": store_cfg.bg_color,
+                "accent_color": store_cfg.accent_color,
+                "delivery_badge": store_cfg.delivery_badge,
+                "cta_label": store_cfg.cta_label,
+                "whatsapp_number": store_cfg.whatsapp_number,
+                "announcement": store_cfg.announcement,
+                "highlights": list(store_cfg.highlights_json or []),
+                "faqs": list(store_cfg.faqs_json or []),
+                "model_id": store_cfg.model_id,
+            }
+            if store_cfg
+            else None
+        ),
         "products": items,
     }

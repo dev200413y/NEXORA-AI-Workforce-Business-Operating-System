@@ -15,6 +15,7 @@ const TRANSLATE_LANGS = [
   { code: "gu-IN", label: "ગુજરાતી" },
 ];
 import { formatInr } from "@/lib/api";
+import type { StoreConfigData } from "@/lib/types";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
@@ -46,6 +47,7 @@ interface StorefrontData {
   product_count: number;
   low_stock_count: number;
   expiring_count: number;
+  store_config?: StoreConfigData | null;
   products: StoreProduct[];
 }
 
@@ -153,37 +155,57 @@ export default function PublicStorefrontPage() {
     );
   }
 
+  const cfg = data.store_config;
+  const primary = cfg?.primary_color || "#973311";
+  const bg = cfg?.bg_color || "#FFF8F6";
+  const accent = cfg?.accent_color || "#0E7C90";
+  const waHref = data.shop_phone
+    ? `https://wa.me/${data.shop_phone.replace(/[^0-9]/g, "")}`
+    : null;
+
   return (
     <div
-      className="min-h-screen bg-[#FFF8F6] text-[#241916]"
-      style={{ fontFamily: "var(--font-pt-sans), sans-serif" }}
+      className="min-h-screen text-[#241916]"
+      style={{ backgroundColor: bg, fontFamily: "var(--font-pt-sans), sans-serif" }}
     >
-      <header className="border-b border-[#DEC0B8] bg-white px-6 py-5">
+      {cfg?.announcement && (
+        <div
+          className="px-4 py-1.5 text-center text-xs font-bold text-white"
+          style={{ backgroundColor: accent }}
+        >
+          {cfg.announcement}
+        </div>
+      )}
+      <header className="border-b border-black/10 bg-white/95 px-6 py-5 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#973311] text-white">
+            <div
+              className="flex h-12 w-12 items-center justify-center rounded-xl text-white"
+              style={{ backgroundColor: primary }}
+            >
               <Store className="h-6 w-6" />
             </div>
             <div>
               <h1
                 className="text-2xl font-bold tracking-tight text-[#241916]"
-                style={{ fontFamily: "var(--font-gelasio), serif" }}
+                style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
               >
                 {data.shop_name}
               </h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-[#57423C]">
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-[#973311]" /> {data.shop_hours}
+                  <Clock className="h-3.5 w-3.5" style={{ color: primary }} /> {data.shop_hours}
                 </span>
                 {data.shop_city && (
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-[#973311]" /> {data.shop_city}
+                    <MapPin className="h-3.5 w-3.5" style={{ color: primary }} /> {data.shop_city}
                   </span>
                 )}
                 {data.shop_phone && (
                   <a
                     href={`tel:${data.shop_phone}`}
-                    className="inline-flex items-center gap-1 font-bold text-[#973311] hover:underline"
+                    className="inline-flex items-center gap-1 font-bold hover:underline"
+                    style={{ color: primary }}
                   >
                     <PhoneCall className="h-3.5 w-3.5" /> {data.shop_phone}
                   </a>
@@ -193,15 +215,54 @@ export default function PublicStorefrontPage() {
           </div>
           <Link
             href="/studio"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-[#FFF1ED] px-4 py-1.5 text-xs font-bold text-[#973311]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#FFF1ED] px-4 py-1.5 text-xs font-bold"
+            style={{ color: primary }}
           >
             <PhoneCall className="h-3.5 w-3.5" />
-            Built by voice with NEXORA
+            Built with NEXORA + glm5.3
           </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-6 space-y-6">
+        {cfg && (
+          <section className="rounded-2xl border border-black/10 bg-white/90 p-6 shadow-xs">
+            <span
+              className="inline-block rounded-full px-3 py-0.5 text-[11px] font-bold text-white"
+              style={{ backgroundColor: primary }}
+            >
+              {cfg.delivery_badge}
+            </span>
+            <h2
+              className="mt-3 text-3xl font-extrabold tracking-tight text-[#141110]"
+              style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+            >
+              {cfg.hero_headline}
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-sm text-[#57423C]">{cfg.tagline}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              {waHref ? (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-white"
+                  style={{ backgroundColor: primary }}
+                >
+                  {cfg.cta_label}
+                </a>
+              ) : null}
+              {cfg.highlights?.map((hl) => (
+                <span
+                  key={hl}
+                  className="rounded-full border border-black/10 bg-black/[0.03] px-3 py-1 text-[11px] font-bold text-[#241916]"
+                >
+                  {hl}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
         {/* 1-click Sarvam Mayura Translate bar */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#DEC0B8] bg-white px-3.5 py-2.5">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#973311]">
@@ -307,6 +368,25 @@ export default function PublicStorefrontPage() {
             </div>
           ))}
         </div>
+
+        {cfg?.faqs && cfg.faqs.length > 0 && (
+          <section className="rounded-2xl border border-black/10 bg-white/90 p-5">
+            <h3
+              className="text-base font-bold text-[#141110]"
+              style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+            >
+              Quick Questions
+            </h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {cfg.faqs.map((faq, idx) => (
+                <div key={idx} className="rounded-xl border border-black/5 bg-black/[0.02] p-3 text-xs">
+                  <p className="font-bold text-[#141110]">{faq.q}</p>
+                  <p className="mt-1 text-[#57423C]">{faq.a}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

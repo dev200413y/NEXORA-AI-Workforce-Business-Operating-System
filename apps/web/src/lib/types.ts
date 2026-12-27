@@ -424,9 +424,19 @@ export interface StudioExtractResponse {
   should_prompt_login?: boolean;
   needs_photo?: boolean;
   photo_purpose?: "bill" | "product" | "general" | null;
-  intent?: "action" | "web_lookup" | "bill_draft" | "chat";
+  intent?: "action" | "web_lookup" | "bill_draft" | "store_builder" | "khata_entry" | "chat";
   source_label?: string | null;
   source_url?: string | null;
+  storefront_path?: string | null;
+  store_config?: StoreConfigData | null;
+  khata_entry?: {
+    id: string;
+    party_name: string;
+    party_type: string;
+    entry_type: string;
+    amount_inr: number;
+    note?: string | null;
+  } | null;
   bill_draft?: {
     supplier?: string | null;
     customer_name?: string | null;
@@ -458,6 +468,22 @@ export interface StudioExtractResponse {
   spoken_confirmation: string;
   audio_base64: string | null;
   mime_type: string | null;
+}
+
+export interface StoreConfigData {
+  hero_headline: string;
+  tagline: string;
+  business_type: string;
+  primary_color: string;
+  bg_color: string;
+  accent_color: string;
+  delivery_badge: string;
+  cta_label: string;
+  whatsapp_number?: string | null;
+  announcement?: string | null;
+  highlights: string[];
+  faqs: Array<{ q: string; a: string }>;
+  model_id: string;
 }
 
 export interface StudioImageAnalyzeOut {

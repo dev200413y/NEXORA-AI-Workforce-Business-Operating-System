@@ -20,6 +20,12 @@ from sqlalchemy.orm import Session
 from app.adapters.sarvam import SarvamLLMAdapter, SarvamSTTAdapter, SarvamTTSAdapter
 from app.agents.tools import sanitize_untrusted_text
 from app.agents.web_lookup import detect_web_intent, fetch_live_web_data
+from app.api.v1.builder import (
+    generate_store_with_glm,
+    serialize_store_config,
+    upsert_store_config,
+)
+from app.api.v1.vyapar import KhataCreateIn, record_khata_entry
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.deps import TenantContext, get_tenant_context
@@ -83,6 +89,159 @@ def _parse_current_form(raw: str | dict[str, Any] | None) -> dict[str, Any] | No
         "email_subject": obj.get("email_subject") or None,
         "email_body": obj.get("email_body") or None,
     }
+
+
+def _is_store_builder_prompt(text: str) -> bool:
+    low = text.lower()
+    has_site = any(
+        k in low
+        for k in (
+            "website",
+            "web site",
+            "storefront",
+            "online shop",
+            "online store",
+            "store bana",
+            "shop bana",
+            "dukan bana",
+            "dukan ki site",
+            "वेबसाइट",
+            "दुकान की साइट",
+        )
+    )
+    has_build = any(
+        k in low
+        for k in (
+            "banao",
+            "bana do",
+            "banado",
+            "banana",
+            "build",
+            "create",
+            "design",
+            "make",
+            "redesign",
+            "theme",
+            "बना दो",
+            "बनाओ",
+            "बनाना",
+        )
+    )
+    return has_site and has_build
+
+
+def _is_khata_prompt(text: str) -> bool:
+    low = text.lower()
+    return any(
+        k in low
+        for k in (
+            "udhaar",
+            "udhar",
+            "khata",
+            "baki",
+            "baaki",
+            "jama kar",
+            "jama ki",
+            "de diye",
+            "diya hai",
+            "paise diye",
+            "rupaye diye",
+            "उधार",
+            "खाता",
+            "बाकी",
+            "जमा",
+        )
+    )
+
+
+def _extract_khata_with_sarvam(
+    prompt: str,
+    language_code: str,
+    ctx: TenantContext,
+    db: Session,
+) -> tuple[dict[str, Any], str, str] | None:
+    """Parse a voice Udhaar/Payment sentence into a real KhataEntry row."""
+    from decimal import Decimal
+
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        return None
+    system = (
+        "Extract a customer/supplier ledger entry from the message as STRICT JSON with keys:\n"
+        "- party_name (string)\n"
+        "- party_type ('customer' or 'supplier')\n"
+        "- entry_type ('credit_sale' for udhaar given, 'payment_received' for payment received/"
+        "jama, 'purchase' for stock bought on credit, 'payment_made' for paying a supplier)\n"
+        "- amount_inr (positive number or null if missing)\n"
+        "- note (short note)\n"
+        "- spoken_confirmation (1 short sentence confirming in user's exact language)\n"
+        "Return ONLY valid JSON."
+    )
+    try:
+        raw = SarvamLLMAdapter(settings).chat_completions(
+            model="sarvam-105b-conversations",
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": f"[{language_code}] {sanitize_untrusted_text(prompt)}"},
+            ],
+            temperature=0.1,
+        )
+        parsed = _extract_json(
+            str(((raw.get("choices") or [{}])[0].get("message") or {}).get("content", ""))
+        )
+        if not parsed or not parsed.get("party_name") or not parsed.get("amount_inr"):
+            return None
+        amt = float(parsed["amount_inr"])
+        if amt <= 0:
+            return None
+        p_type = "supplier" if str(parsed.get("party_type")) == "supplier" else "customer"
+        e_type = str(parsed.get("entry_type") or "credit_sale")
+        if e_type not in ("credit_sale", "payment_received", "purchase", "payment_made"):
+            e_type = "credit_sale"
+        entry = record_khata_entry(
+            db,
+            workspace_id=ctx.workspace.id,
+            user_id=ctx.user.id,
+            is_demo=ctx.workspace.is_demo,
+            payload=KhataCreateIn(
+                party_name=str(parsed["party_name"]),
+                party_type=p_type,  # type: ignore[arg-type]
+                entry_type=e_type,  # type: ignore[arg-type]
+                amount_inr=Decimal(str(amt)),
+                note=str(parsed.get("note") or prompt)[:280],
+            ),
+        )
+        db.commit()
+        db.refresh(entry)
+        return (
+            {
+                "is_action": False,
+                "is_update": False,
+                "should_prompt_login": False,
+                "needs_photo": False,
+                "intent": "khata_entry",
+                "khata_entry": {
+                    "id": entry.id,
+                    "party_name": entry.party_name,
+                    "party_type": entry.party_type,
+                    "entry_type": entry.entry_type,
+                    "amount_inr": float(entry.amount_inr),
+                    "note": entry.note,
+                },
+                "title": "",
+                "task_type": "task",
+                "due_label": "Today",
+                "priority": "medium",
+                "spoken_confirmation": str(
+                    parsed.get("spoken_confirmation")
+                    or f"Recorded ₹{amt:.0f} for {entry.party_name} in your Khata ledger."
+                ),
+            },
+            "live_sarvam",
+            "sarvam-105b-conversations + khata-db",
+        )
+    except (NexoraError, ValueError):
+        return None
 
 
 def _is_creating_bill(text: str) -> bool:
@@ -1015,22 +1174,95 @@ def update_task(
     return ActionTaskOut.model_validate(task)
 
 
+def _dispatch_studio_turn(
+    *,
+    prompt: str,
+    language_code: str,
+    current_form: dict[str, Any] | None,
+    has_photo: bool,
+    history: list[dict[str, str]],
+    ctx: TenantContext,
+    db: Session,
+) -> tuple[dict[str, Any], str, str]:
+    """Unified Studio router: glm5.3 Store Builder, Khata Ledger, Live Web, Vision Guard, Chat."""
+    if _is_store_builder_prompt(prompt):
+        data, mod, _ = generate_store_with_glm(
+            prompt=prompt,
+            workspace_name=ctx.workspace.name,
+            shop_phone=ctx.workspace.shop_phone,
+            preferred_model="glm5.3",
+        )
+        cfg = upsert_store_config(
+            db,
+            workspace_id=ctx.workspace.id,
+            prompt_used=prompt,
+            data=data,
+            model_id=mod,
+        )
+        db.commit()
+        db.refresh(cfg)
+        store_path = f"/store/{ctx.workspace.slug}"
+        is_hi = any(
+            k in prompt.lower() for k in ("banao", "bana do", "dukan", "meri", "वेबसाइट", "बना")
+        )
+        return (
+            {
+                "is_action": False,
+                "is_update": False,
+                "should_prompt_login": False,
+                "needs_photo": False,
+                "intent": "store_builder",
+                "store_config": serialize_store_config(cfg),
+                "storefront_path": store_path,
+                "title": "",
+                "task_type": "task",
+                "due_label": "Today",
+                "priority": "medium",
+                "spoken_confirmation": (
+                    f"Aapki live storefront website '{data['hero_headline']}' ready hai! "
+                    "Neeche preview dekhiye aur Open Live Shop dabaiye."
+                    if is_hi
+                    else f"Your live storefront '{data['hero_headline']}' is ready! "
+                    "Preview it below or open your live shop."
+                ),
+            },
+            "live_sarvam" if mod.startswith("glm") else "demo_fallback",
+            mod,
+        )
+
+    if _is_khata_prompt(prompt):
+        khata_res = _extract_khata_with_sarvam(prompt, language_code, ctx, db)
+        if khata_res is not None:
+            return khata_res
+
+    return _plan_with_sarvam(
+        prompt,
+        ctx.workspace.name,
+        language_code,
+        current_form=current_form,
+        has_photo=has_photo,
+        history=history,
+    )
+
+
 @router.post("/extract", response_model=StudioExtractResponse)
 def extract_text_to_form(
     payload: StudioCaptureRequest,
     ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
 ) -> StudioExtractResponse:
-    """Parse text via Sarvam-105b into Smart Form fields (merges in place if current_form set)."""
+    """Parse text via unified NEXORA router (glm5.3 builder, Khata, web lookup, Sarvam-105b)."""
     started = time.perf_counter()
     current_form = _parse_current_form(payload.current_form)
     parsed_history = _parse_history(payload.history)
-    extracted, mode, model_id = _plan_with_sarvam(
-        payload.prompt.strip(),
-        ctx.workspace.name,
-        payload.language_code,
+    extracted, mode, model_id = _dispatch_studio_turn(
+        prompt=payload.prompt.strip(),
+        language_code=payload.language_code,
         current_form=current_form,
         has_photo=payload.has_photo,
         history=parsed_history,
+        ctx=ctx,
+        db=db,
     )
     latency_ms = int((time.perf_counter() - started) * 1000)
     return StudioExtractResponse(
@@ -1047,7 +1279,11 @@ def extract_text_to_form(
         if extracted.get("needs_photo")
         else None,
         intent=(
-            "web_lookup"
+            "store_builder"
+            if extracted.get("intent") == "store_builder"
+            else "khata_entry"
+            if extracted.get("intent") == "khata_entry"
+            else "web_lookup"
             if extracted.get("intent") == "web_lookup"
             else (
                 "bill_draft"
@@ -1058,6 +1294,9 @@ def extract_text_to_form(
         source_label=extracted.get("source_label"),
         source_url=extracted.get("source_url"),
         bill_draft=extracted.get("bill_draft"),
+        store_config=extracted.get("store_config"),
+        storefront_path=extracted.get("storefront_path"),
+        khata_entry=extracted.get("khata_entry"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],
@@ -1078,6 +1317,7 @@ async def extract_voice_to_form(
     has_photo: str = Form(default="false"),
     history: str = Form(default=""),
     ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
 ) -> StudioExtractResponse:
     """Fast non-blocking Audio -> Saaras v4 STT -> Sarvam-105b-conversations.
 
@@ -1107,13 +1347,14 @@ async def extract_voice_to_form(
     parsed_form = _parse_current_form(current_form)
     parsed_history = _parse_history(history)
     has_photo_flag = has_photo.strip().lower() in ("true", "1", "yes")
-    extracted, mode, model_id = _plan_with_sarvam(
-        transcript,
-        ctx.workspace.name,
-        detected_lang,
+    extracted, mode, model_id = _dispatch_studio_turn(
+        prompt=transcript,
+        language_code=detected_lang,
         current_form=parsed_form,
         has_photo=has_photo_flag,
         history=parsed_history,
+        ctx=ctx,
+        db=db,
     )
     latency_ms = int((time.perf_counter() - started) * 1000)
     return StudioExtractResponse(
@@ -1130,7 +1371,11 @@ async def extract_voice_to_form(
         if extracted.get("needs_photo")
         else None,
         intent=(
-            "web_lookup"
+            "store_builder"
+            if extracted.get("intent") == "store_builder"
+            else "khata_entry"
+            if extracted.get("intent") == "khata_entry"
+            else "web_lookup"
             if extracted.get("intent") == "web_lookup"
             else (
                 "bill_draft"
@@ -1141,6 +1386,9 @@ async def extract_voice_to_form(
         source_label=extracted.get("source_label"),
         source_url=extracted.get("source_url"),
         bill_draft=extracted.get("bill_draft"),
+        store_config=extracted.get("store_config"),
+        storefront_path=extracted.get("storefront_path"),
+        khata_entry=extracted.get("khata_entry"),
         title=extracted["title"],
         task_type=extracted["task_type"],
         due_label=extracted["due_label"],
