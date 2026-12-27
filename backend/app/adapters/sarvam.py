@@ -211,10 +211,15 @@ class SarvamSTTAdapter(_BaseSarvamAdapter):
                 code="audio_too_large",
             )
 
+        # Sarvam STT strictly rejects MIME parameters like ';codecs=opus' (HTTP 400).
+        clean_ct = (content_type or "audio/webm").split(";", 1)[0].strip().lower() or "audio/webm"
+        if clean_ct == "audio/x-m4a":
+            clean_ct = "audio/mp4"
+
         client = SarvamAI(api_subscription_key=self._settings.sarvam_api_key.strip())
         try:
             resp = client.speech_to_text.transcribe(
-                file=(filename, audio_bytes, content_type),
+                file=(filename, audio_bytes, clean_ct),
                 model=self._settings.sarvam_stt_model,
                 mode=mode,
                 language_code=language_code,
@@ -610,7 +615,10 @@ class SarvamDictateAdapter(_BaseSarvamAdapter):
             "mode": "codemix",
             "vocabulary": json.dumps(vocab),
         }
-        files = {"file": (filename, audio_bytes, content_type)}
+        clean_ct = (content_type or "audio/webm").split(";", 1)[0].strip().lower() or "audio/webm"
+        if clean_ct == "audio/x-m4a":
+            clean_ct = "audio/mp4"
+        files = {"file": (filename, audio_bytes, clean_ct)}
         try:
             resp = httpx.post(url, headers=headers, data=form_data, files=files, timeout=25.0)
         except httpx.HTTPError as exc:

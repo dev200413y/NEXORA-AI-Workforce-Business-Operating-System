@@ -80,3 +80,33 @@ def test_mayura_translate_prism_triage_and_dictate_endpoints(
     assert dc.status_code == 200
     assert dc.json()["model"] == "sarvam-dictate-v2"
     assert "MRP" in dc.json()["text"]
+
+
+def test_stt_strips_codec_suffix_for_sarvam(monkeypatch: MonkeyPatch) -> None:
+    from unittest.mock import MagicMock
+
+    from app.adapters.sarvam import SarvamSTTAdapter
+    from app.core.config import Settings
+
+    captured: dict[str, object] = {}
+
+    class _FakeSTT:
+        def transcribe(self, **kwargs: object) -> object:
+            captured.update(kwargs)
+            return MagicMock(transcript="hello", language_code="en-IN")
+
+    class _FakeClient:
+        def __init__(self, **kwargs: object) -> None:
+            self.speech_to_text = _FakeSTT()
+
+    monkeypatch.setattr("app.adapters.sarvam.SarvamAI", _FakeClient)
+    adapter = SarvamSTTAdapter(Settings(sarvam_api_key="unit-mock-placeholder"))
+    res = adapter.transcribe(
+        audio_bytes=b"\x1a\x45\xdf\xa3data",
+        filename="studio.webm",
+        content_type="audio/webm;codecs=opus",
+    )
+    assert res["transcript"] == "hello"
+    file_tuple = captured["file"]
+    assert isinstance(file_tuple, tuple)
+    assert file_tuple[2] == "audio/webm"

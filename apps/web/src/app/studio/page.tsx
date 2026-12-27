@@ -659,7 +659,8 @@ export default function NexoraStudioPage() {
           resumeCallOrIdle();
           return;
         }
-        const blob = new Blob(chunksRef.current, { type: actualMime });
+        const cleanMime = actualMime.split(";", 1)[0].trim().toLowerCase() || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: cleanMime });
         void processVoiceBlob(blob, fileExt);
       };
 
@@ -786,6 +787,12 @@ export default function NexoraStudioPage() {
       return;
     }
     // Start a hands-free continuous Live Call session with ONE click!
+    // Unlock audio playback on this user gesture so async Bulbul replies never get blocked.
+    if (audioOutRef.current) {
+      audioOutRef.current.src =
+        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      void audioOutRef.current.play().catch(() => {});
+    }
     liveCallRef.current = true;
     setLiveCallActive(true);
     setLiveTranscript(null);
