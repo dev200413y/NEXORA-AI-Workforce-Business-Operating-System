@@ -245,6 +245,27 @@ def _extract_khata_with_sarvam(
         return None
 
 
+def _resolve_spoken_language(
+    transcript: str,
+    detected_lang: str,
+    requested_lang: str,
+) -> str:
+    """Prevent short Auto-mode clips from mis-routing Hindi/English into Gujarati/Odia."""
+    clean = transcript.strip()
+    if requested_lang != "unknown":
+        return requested_lang
+    # Explicit Devanagari characters always mean Hindi/Hinglish (unless user chose Marathi).
+    if any("\u0900" <= ch <= "\u097f" for ch in clean):
+        return "hi-IN"
+    # Tiny Auto clips (e.g. "Bolo", "Jara") often get mis-tagged as gu-IN/od-IN by STT.
+    if detected_lang in ("gu-IN", "od-IN") and len(clean) <= 14:
+        return "hi-IN"
+    # Pure ASCII/English speech shouldn't stay stuck on a regional language code.
+    if clean and all(ord(ch) < 128 for ch in clean):
+        return "en-IN"
+    return detected_lang or "hi-IN"
+
+
 def _is_creating_bill(text: str) -> bool:
     lower = text.lower()
     has_bill_word = any(k in lower for k in ("bill", "invoice", "parchi", "receipt", "बिल", "पर्ची"))
@@ -737,9 +758,17 @@ def _plan_with_sarvam(
         else f"You are NEXORA, a warm, sharp multilingual AI assistant for '{workspace_name}' "
         "(startups, e-commerce sellers, small teams & retailers). "
     )
+    language_rule = (
+        "CRITICAL LANGUAGE RULE: Match ONLY the language of the USER'S LATEST message "
+        f"(detected hint: {language_code}). NEVER copy the language of an earlier assistant "
+        "reply in conversation history — if the latest message is in Hindi/Devanagari or "
+        "Hinglish, reply strictly in Hindi/Hinglish (Devanagari or Roman Hindi); if English, "
+        "reply in English. "
+    )
     sarvam = SarvamLLMAdapter(settings)
     system = (
         f"{identity_line}"
+        f"{language_rule}"
         f"{existing_block}"
         f"{kb_block}"
         "Have a real, natural conversation — REMEMBER prior messages in the thread! "
@@ -1544,7 +1573,9 @@ async def extract_voice_to_form(
         mode="codemix",
     )
     transcript = stt_res["transcript"].strip()
-    detected_lang = stt_res["language_code"]
+    detected_lang = _resolve_spoken_language(
+        transcript, str(stt_res.get("language_code") or ""), language_code
+    )
     if not transcript:
         raise NexoraError(
             "I could not hear clear speech. Please speak a little closer to the mic.",
@@ -1765,11 +1796,8 @@ async def live_video_turn(
         transcript = str(stt_res.get("transcript") or "").strip()
         detected_lang = str(stt_res.get("language_code") or detected_lang)
 
-    # Guard against short Hindi clips being mis-detected as Odia.
-    if transcript and any("\u0900" <= ch <= "\u097f" for ch in transcript):
-        detected_lang = "hi-IN"
-    elif detected_lang == "od-IN":
-        detected_lang = "en-IN"
+    # Prevent short Auto clips ("Bolo", "Jara") from locking into Gujarati/Odia.
+    detected_lang = _resolve_spoken_language(transcript, detected_lang, language_code)
 
     img_ct = (image.content_type or "image/jpeg").split(";", 1)[0].strip().lower()
     if img_ct not in _ALLOWED_IMAGE_TYPES:
@@ -1787,15 +1815,21 @@ async def live_video_turn(
     )
     prompt = (
         "You are NEXORA on a LIVE video call with an Indian user looking through their camera. "
-        "Be warm, sharp, honest, and concise — reply in 1–2 short natural spoken sentences "
-        "(max 28 words) in the EXACT language the user spoke (Hindi/Hinglish if Hindi/Hinglish, "
-        "else clear simple English). NEVER invent details, prices, dates, or objects not visible!\n"
+        "Be warm, sharp, honest, and concise. Give the ACTUAL answer/solution RIGHT NOW in "
+        "2–4 short natural spoken sentences (max 55 words) — e.g. for a coding/math problem, "
+        "actually explain the core algorithm/logic and time complexity; for a bill, give the "
+        "exact rates/total; for a packet, give MRP/expiry. NEVER just say 'let's solve it' or "
+        "'chaliye logic samajhte hain' without giving the real answer! "
+        f"CRITICAL LANGUAGE RULE: Reply strictly in the language of the user's latest message "
+        f"(detected hint: {detected_lang}) — NEVER copy an earlier assistant turn's language "
+        "(e.g. Gujarati) if the user just spoke Hindi/Hinglish/English! "
+        "NEVER invent details, prices, dates, or objects not visible!\n"
         f"{f'Recent call context:{chr(10)}{hist_lines}{chr(10)}' if hist_lines else ''}"
         f"User just said: '{user_q}'\n"
         "Return ONE STRICT JSON object with exact keys:\n"
         "- kind: 'bill' (invoice/receipt/parchi), 'product' (retail packet/label/bottle), "
         "or 'general'\n"
-        "- summary: crisp spoken reply answering the question directly\n"
+        "- summary: crisp spoken reply containing the ACTUAL answer/logic directly\n"
         "- bill: if kind=='bill', {supplier, invoice_no, date, items: [{name, qty, rate_inr, "
         "total_inr}], subtotal_inr, tax_inr, total_inr}; else null\n"
         "- product: if kind=='product', {name, brand, category, mrp_inr, unit, mfg_date, "

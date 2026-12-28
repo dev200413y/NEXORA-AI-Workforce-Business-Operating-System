@@ -1576,7 +1576,7 @@ export default function NexoraStudioPage() {
             <input
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              placeholder="Boliye ya likhiye — bill, task, photo, weather…"
+              placeholder="Ask, snap, or speak…"
               className="min-w-0 flex-1 bg-transparent px-1.5 py-2 text-sm text-[#1D1614] placeholder:text-[#8B716A] focus:outline-none"
             />
             {textInput.trim() ? (
