@@ -7,9 +7,10 @@ import { useAuth } from "@/components/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { StatusBadge } from "@/components/status-badge";
 import { ApiError } from "@/lib/api";
+import { signInWithGoogleFirebase } from "@/lib/firebase";
 
 export default function LoginPage() {
-  const { user, loading, demoLogin, login, register } = useAuth();
+  const { user, loading, demoLogin, firebaseLogin, login, register } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const router = useRouter();
 
@@ -38,6 +39,32 @@ export default function LoginPage() {
       router.replace("/studio");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Demo login failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const idToken = await signInWithGoogleFirebase();
+      await firebaseLogin(idToken);
+      router.replace("/studio");
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Google sign-in failed.";
+      if (msg.includes("operation-not-allowed")) {
+        setError("Enable Google Sign-In in Firebase Console → Authentication → Sign-in method.");
+      } else if (msg.includes("unauthorized-domain")) {
+        setError("Add this domain in Firebase Console → Authentication → Authorized domains.");
+      } else if (!msg.includes("popup-closed-by-user")) {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -150,6 +177,23 @@ export default function LoginPage() {
 
           {/* Right column: Sign in / Register form */}
           <div className="rounded-lg border bg-surface p-6">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleGoogle()}
+              className="mb-4 flex w-full items-center justify-center gap-2.5 rounded-md border bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-surface-muted disabled:opacity-50"
+            >
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent/15 text-xs font-extrabold text-accent">
+                G
+              </span>
+              Continue with Google
+            </button>
+            <div className="mb-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+              <span className="h-px flex-1 bg-border" />
+              or with email
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
             <div className="flex rounded-md border bg-canvas p-0.5 text-xs font-medium">
               <button
                 type="button"

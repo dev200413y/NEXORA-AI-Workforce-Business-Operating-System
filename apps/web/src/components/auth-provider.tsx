@@ -11,6 +11,7 @@ interface AuthContextValue {
   memberships: WorkspaceMembership[];
   refreshSession: () => Promise<void>;
   demoLogin: (account: "retail" | "creator") => Promise<void>;
+  firebaseLogin: (idToken: string, workspaceName?: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: {
     email: string;
@@ -87,6 +88,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applySession]
   );
 
+  const firebaseLogin = useCallback(
+    async (idToken: string, workspaceName?: string) => {
+      const session = await apiRequest<AuthSession>("/api/v1/auth/firebase", {
+        method: "POST",
+        body: JSON.stringify({
+          id_token: idToken,
+          workspace_name: workspaceName?.trim() || undefined,
+        }),
+      });
+      applySession(session);
+    },
+    [applySession]
+  );
+
   const login = useCallback(
     async (email: string, password: string) => {
       const session = await apiRequest<AuthSession>("/api/v1/auth/login", {
@@ -145,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         memberships,
         refreshSession,
         demoLogin,
+        firebaseLogin,
         login,
         register,
         switchWorkspace,

@@ -78,6 +78,9 @@ export function StudioProductScanCard({
         }),
       });
       setSavedSku(sku);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nexora:inventory-updated"));
+      }
       onSaved(name.trim(), sku);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save product.");

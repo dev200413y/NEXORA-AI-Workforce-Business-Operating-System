@@ -33,11 +33,12 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/nexora.db"
     redis_url: str = "redis://localhost:6379/0"
 
-    # Authentication (JWT)
+    # Authentication (JWT & Firebase public project ID)
     jwt_secret: str = Field(default="dev-only-insecure-secret-change-in-production-min-32b")
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 720
     session_cookie_name: str = "nexora_session"
+    firebase_project_id: str = "nexora-2f365"
 
     # Sarvam AI (backend only — never expose to frontend)
     sarvam_api_key: str = ""

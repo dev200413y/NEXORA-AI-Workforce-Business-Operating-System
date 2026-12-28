@@ -481,6 +481,7 @@ def get_public_storefront(
         "expiring_count": expiring_count,
         "store_config": (
             {
+                "store_name": store_cfg.store_name,
                 "hero_headline": store_cfg.hero_headline,
                 "tagline": store_cfg.tagline,
                 "business_type": store_cfg.business_type,
@@ -492,6 +493,8 @@ def get_public_storefront(
                 "whatsapp_number": store_cfg.whatsapp_number,
                 "announcement": store_cfg.announcement,
                 "highlights": list(store_cfg.highlights_json or []),
+                "categories": list(store_cfg.categories_json or []),
+                "showcase_products": list(store_cfg.showcase_products_json or []),
                 "faqs": list(store_cfg.faqs_json or []),
                 "model_id": store_cfg.model_id,
             }

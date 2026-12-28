@@ -500,6 +500,7 @@ class StudioCaptureRequest(BaseModel):
     prompt: str = Field(min_length=2, max_length=1500)
     language_code: str = Field(default="en-IN", max_length=24)
     current_form: dict[str, Any] | None = None
+    current_bill: dict[str, Any] | None = None
     has_photo: bool = False
     history: list[dict[str, str]] | None = None
 

@@ -33,6 +33,7 @@ class StoreConfig(Base):
     workspace_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    store_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
     hero_headline: Mapped[str] = mapped_column(String(160), nullable=False)
     tagline: Mapped[str] = mapped_column(String(280), nullable=False, default="")
     business_type: Mapped[str] = mapped_column(String(80), nullable=False, default="retail")
@@ -48,6 +49,10 @@ class StoreConfig(Base):
     whatsapp_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
     announcement: Mapped[str | None] = mapped_column(String(220), nullable=True)
     highlights_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    categories_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    showcase_products_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
     faqs_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     prompt_used: Mapped[str] = mapped_column(Text, nullable=False, default="")
     model_id: Mapped[str] = mapped_column(String(64), nullable=False, default="glm5.3")

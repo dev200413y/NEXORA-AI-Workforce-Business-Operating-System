@@ -4,8 +4,10 @@ import React, { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { apiRequest, ApiError } from "@/lib/api";
+import { signInWithGoogleFirebase } from "@/lib/firebase";
 
 interface AuthProviders {
+  firebase_auth_enabled?: boolean;
   google_oauth_configured: boolean;
   demo_login_enabled: boolean;
 }
@@ -29,7 +31,7 @@ export function StudioLoginModal({
   draftContact: string;
   isDemoUser: boolean;
 }) {
-  const { login, register } = useAuth();
+  const { firebaseLogin, login, register } = useAuth();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [mode, setMode] = useState<"register" | "login">("register");
   const [fullName, setFullName] = useState("");
@@ -51,15 +53,36 @@ export function StudioLoginModal({
 
   if (!open) return null;
 
-  const handleGoogleClick = () => {
-    if (providers?.google_oauth_configured) {
-      setGoogleNotice("Redirecting to Google OAuth...");
-      return;
+  const handleGoogleClick = async () => {
+    setBusy(true);
+    setError(null);
+    setGoogleNotice(null);
+    try {
+      const idToken = await signInWithGoogleFirebase();
+      await firebaseLogin(idToken, workspaceName.trim() || undefined);
+      onAuthenticated();
+      onClose();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Google sign-in failed.";
+      if (msg.includes("operation-not-allowed")) {
+        setGoogleNotice(
+          "Enable Google Sign-In in Firebase Console → Authentication → Sign-in method → Google."
+        );
+      } else if (msg.includes("unauthorized-domain")) {
+        setGoogleNotice(
+          "Add this domain in Firebase Console → Authentication → Settings → Authorized domains."
+        );
+      } else if (!msg.includes("popup-closed-by-user")) {
+        setError(msg);
+      }
+    } finally {
+      setBusy(false);
     }
-    setGoogleNotice(
-      "Google OAuth client keys are not configured on this server yet (GOOGLE_CLIENT_ID). " +
-        "Create your real account below so your tasks save to your own workspace right now."
-    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -133,19 +156,24 @@ export function StudioLoginModal({
           </div>
         )}
 
-        {/* Continue with Google button (honest status check!) */}
+        {/* Real 1-click Google Sign-In via Firebase Auth (nexora-2f365) */}
         <button
           type="button"
-          onClick={handleGoogleClick}
-          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DEC0B8] bg-white px-4 py-2.5 text-sm font-bold text-[#241916] shadow-xs transition hover:bg-[#FFF1ED]"
+          disabled={busy}
+          onClick={() => void handleGoogleClick()}
+          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DEC0B8] bg-white px-4 py-2.5 text-sm font-bold text-[#241916] shadow-xs transition hover:bg-[#FFF1ED] disabled:opacity-60"
         >
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FFE9E4] text-xs font-extrabold text-[#973311]">
-            G
-          </span>
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin text-[#973311]" />
+          ) : (
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FFE9E4] text-xs font-extrabold text-[#973311]">
+              G
+            </span>
+          )}
           Continue with Google
-          {providers && !providers.google_oauth_configured && (
-            <span className="rounded-full bg-[#FFE9E4] px-2 py-0.5 text-[10px] font-bold text-[#973311]">
-              Setup needed
+          {providers?.firebase_auth_enabled !== false && (
+            <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[10px] font-bold text-[#0F472A]">
+              Live
             </span>
           )}
         </button>

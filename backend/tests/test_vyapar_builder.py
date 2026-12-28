@@ -98,6 +98,7 @@ def test_store_builder_publishes_to_public_storefront(
         del kwargs
         return (
             {
+                "store_name": "Prakriti Organic Kirana",
                 "hero_headline": "Fresh Organic Goods Daily",
                 "tagline": "30-min doorstep delivery across Jaipur.",
                 "business_type": "organic_kirana",
@@ -109,6 +110,17 @@ def test_store_builder_publishes_to_public_storefront(
                 "whatsapp_number": "+919999999999",
                 "announcement": "Flat 10% off first order!",
                 "highlights": ["Farm fresh", "No plastic", "MRP transparent"],
+                "categories": ["Staples & Dals", "Cold-Pressed Oils"],
+                "showcase_products": [
+                    {
+                        "name": "Organic Toor Dal",
+                        "category": "Staples & Dals",
+                        "price_inr": 185,
+                        "unit": "1 kg",
+                        "badge": "Fresh",
+                        "description": "Unpolished farm dal.",
+                    }
+                ],
                 "faqs": [{"q": "Delivery time?", "a": "30 minutes locally."}],
             },
             "glm5.3",
@@ -127,5 +139,8 @@ def test_store_builder_publishes_to_public_storefront(
     pub = client.get("/api/v1/storefront/kaveri-retail-demo")
     assert pub.status_code == 200
     cfg = pub.json()["store_config"]
+    assert cfg["store_name"] == "Prakriti Organic Kirana"
     assert cfg["hero_headline"] == "Fresh Organic Goods Daily"
     assert cfg["primary_color"] == "#1E6F5C"
+    assert len(cfg["showcase_products"]) == 1
+    assert cfg["showcase_products"][0]["name"] == "Organic Toor Dal"

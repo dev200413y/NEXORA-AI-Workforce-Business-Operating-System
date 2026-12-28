@@ -31,9 +31,12 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.deps import TenantContext, get_tenant_context
 from app.core.errors import NexoraError
+from app.models.business import Product
 from app.models.creator import VoiceInteraction
+from app.models.finance import Invoice
 from app.models.governance import Approval
 from app.models.tasks import ActionTask
+from app.models.vyapar import KhataEntry
 from app.repositories.workspace_repo import WorkspaceRepository
 from app.schemas.api import (
     ActionTaskOut,
@@ -90,6 +93,20 @@ def _parse_current_form(raw: str | dict[str, Any] | None) -> dict[str, Any] | No
         "email_subject": obj.get("email_subject") or None,
         "email_body": obj.get("email_body") or None,
     }
+
+
+def _parse_current_bill(raw: str | dict[str, Any] | None) -> dict[str, Any] | None:
+    if not raw:
+        return None
+    obj: Any = raw
+    if isinstance(raw, str):
+        try:
+            obj = json.loads(raw)
+        except ValueError:
+            return None
+    if not isinstance(obj, dict) or not obj.get("items"):
+        return None
+    return obj
 
 
 def _is_store_builder_prompt(text: str) -> bool:
@@ -713,6 +730,7 @@ def _plan_with_sarvam(
     workspace_name: str,
     language_code: str,
     current_form: dict[str, Any] | None = None,
+    current_bill: dict[str, Any] | None = None,
     has_photo: bool = False,
     history: list[dict[str, str]] | None = None,
     kb_context: str = "",
@@ -743,6 +761,13 @@ def _plan_with_sarvam(
             "\nCURRENT SMART FORM ON SCREEN (update IN PLACE if user asks to change, fix, or "
             "add details — KEEP all other unchanged fields verbatim!):\n"
             f"{json.dumps(current_form, ensure_ascii=False)}\n"
+        )
+    if current_bill and current_bill.get("items"):
+        existing_block += (
+            "\nCURRENT LIVE BILL ON SCREEN (if the user adds/edits items, qty, price, "
+            "customer_name, or tax_rate_pct, keep untouched items and return the UPDATED full "
+            "bill_draft with intent='bill_draft'!):\n"
+            f"{json.dumps(current_bill, ensure_ascii=False)}\n"
         )
 
     kb_block = (
@@ -1226,33 +1251,84 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
         k in low for k in ("khol", "chalu", "karo", "bhej", "likh", "dikhao", "वीडियो", "खोल")
     )
 
-    # 1. Start Gemini Live-style Video Call directly by voice
+    # 1. Start floating Live Video / Screen Share Overlay directly by voice
     if any(
         k in low
         for k in (
+            "screen share",
+            "share screen",
+            "screen dikhao",
             "video call",
             "videocall",
             "live video",
             "cam call",
             "camera call",
             "वीडियो कॉल",
+            "स्क्रीन शेयर",
         )
     ):
+        wants_screen = any(k in low for k in ("screen", "स्क्रीन"))
         return {
             "is_action": False,
             "is_update": False,
             "should_prompt_login": False,
             "needs_photo": False,
             "intent": "open_video_call",
-            "open_action": None,
+            "open_action": (
+                {
+                    "app_name": "Screen Share",
+                    "label": "Start Screen Share",
+                    "url": "#screen-share",
+                    "target": "internal",
+                    "prefilled_text": None,
+                    "note": "Shares your screen live inside the floating transparent call window.",
+                }
+                if wants_screen
+                else None
+            ),
             "title": "",
             "task_type": "task",
             "due_label": "Today",
             "priority": "medium",
             "spoken_confirmation": (
-                "Live video call chalu kar rahi hoon — camera ke saamne dikhao aur bolo!"
+                "Screen share chalu kar rahi hoon — jo bhi dikhana ho screen pe khol do!"
+                if wants_screen and is_hi
+                else "Starting live screen share in the floating window!"
+                if wants_screen
+                else "Floating live video chalu kar rahi hoon — camera ya screen dikha ke bolo!"
                 if is_hi
-                else "Starting live video call — show anything to the camera and speak!"
+                else "Starting floating live video overlay — show anything and keep talking!"
+            ),
+        }
+
+    # 2. Live Camera -> Inventory flow ("camera khol product photo le aur inventory mein daal de")
+    if (
+        any(k in low for k in ("inventory", "stock", "dukan", "list"))
+        and any(k in low for k in ("camera", "cam", "photo", "snap", "scan", "कैमरा"))
+    ):
+        return {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": True,
+            "photo_purpose": "product",
+            "intent": "open_app",
+            "open_action": {
+                "app_name": "Inventory Camera",
+                "label": "Open Inventory",
+                "url": "/inventory",
+                "target": "internal",
+                "prefilled_text": None,
+                "note": "Opens Inventory behind the floating camera so you watch SKUs save live.",
+            },
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "spoken_confirmation": (
+                "Inventory aur floating camera khol rahi hoon — packet ki photo lo aur save karo!"
+                if is_hi
+                else "Opening Inventory with the floating camera — take a photo to scan & save!"
             ),
         }
 
@@ -1269,11 +1345,60 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
         "message",
         "whatsapp",
         "whatapp",
+        "mail",
+        "email",
+        "gmail",
+        "leetcode",
+        "leet code",
+        "twitter",
         "खोल",
         "चलाओ",
+        "मेल",
     )
     if not any(v in low for v in open_verbs):
         return None
+
+    # 2b. Gmail quick compose ("mail kr", "email kr rahul@x.com")
+    if any(k in low for k in ("mail", "email", "gmail", "मेल")) and not any(
+        k in low for k in ("draft task", "reminder", "follow up", "follow-up")
+    ):
+        email_match = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", prompt)
+        to_addr = email_match.group(0) if email_match else ""
+        body_match = re.search(
+            r"(?:saying|ki|message|msg|body|likh|likho)\s+(.+)$",
+            prompt,
+            re.IGNORECASE,
+        )
+        body = body_match.group(1).strip(" .\"'") if body_match else ""
+        compose_url = "https://mail.google.com/mail/?view=cm&fs=1"
+        if to_addr:
+            compose_url += f"&to={quote_plus(to_addr)}"
+        if body:
+            compose_url += f"&body={quote_plus(body)}"
+        return {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": False,
+            "intent": "open_app",
+            "open_action": {
+                "app_name": "Gmail",
+                "label": "Open Gmail Compose",
+                "url": compose_url,
+                "target": "external",
+                "prefilled_text": body or (f"To: {to_addr}" if to_addr else None),
+                "note": "Opens Gmail compose tab — review & press Send yourself.",
+            },
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "spoken_confirmation": (
+                "Gmail compose khol rahi hoon — check karke send kar dena!"
+                if is_hi
+                else "Opening Gmail compose for you — review and hit Send!"
+            ),
+        }
 
     # 2. WhatsApp prefilled message (honest: never claims auto-sent!)
     if any(k in low for k in ("whatsapp", "whatapp", "whats app", "व्हाट्सऐप")):
@@ -1313,14 +1438,24 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
             ),
         }
 
-    # 3. External productivity apps (Drive, Gmail, Calendar, YouTube, Maps)
+    # 3. External productivity apps & popular sites (X, LeetCode, Drive, YouTube, Maps...)
     ext_map = [
         (("google drive", "drive"), "Google Drive", "https://drive.google.com"),
-        (("gmail", "email app", "inbox"), "Gmail", "https://mail.google.com"),
         (("calendar", "google calendar"), "Google Calendar", "https://calendar.google.com"),
         (("google maps", "maps"), "Google Maps", "https://www.google.com/maps"),
         (("youtube",), "YouTube", "https://www.youtube.com"),
+        (("leetcode", "leet code"), "LeetCode", "https://leetcode.com/problemset/"),
+        (("linkedin",), "LinkedIn", "https://www.linkedin.com"),
+        (("github",), "GitHub", "https://github.com"),
+        (("amazon",), "Amazon", "https://www.amazon.in"),
+        (("flipkart",), "Flipkart", "https://www.flipkart.com"),
+        (("chatgpt",), "ChatGPT", "https://chatgpt.com"),
+        (("twitter",), "X", "https://x.com"),
     ]
+    if re.search(r"\bx\b", low) and any(
+        v in low for v in ("open", "khol", "kholo", "khole", "chalao", "launch", "go to")
+    ):
+        ext_map.append((("x",), "X", "https://x.com"))
     for keys, name, url in ext_map:
         if any(k in low for k in keys):
             if name == "YouTube":
@@ -1395,20 +1530,148 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
     return None
 
 
+def _answer_business_metrics(
+    prompt: str, language_code: str, ctx: TenantContext, db: Session
+) -> tuple[dict[str, Any], str, str] | None:
+    """Instant factual DB answers for sales, revenue, GST, udhaar, and low-stock queries."""
+    low = prompt.lower()
+    metric_keys = (
+        "sale",
+        "sales",
+        "revenue",
+        "bikri",
+        "kamai",
+        "kitni sale",
+        "kitna sale",
+        "orders",
+        "order",
+        "gst",
+        "tax",
+        "udhaar",
+        "udhar",
+        "baki",
+        "baaki",
+        "low stock",
+        "stock",
+        "expiry",
+        "expire",
+    )
+    if not any(k in low for k in metric_keys):
+        return None
+    if any(
+        k in low
+        for k in (
+            "banao",
+            "bana do",
+            "add ",
+            "create",
+            "make ",
+            "bill bana",
+            "website",
+            "khol",
+            "open ",
+            "udhaar diya",
+            "udhar diya",
+            "payment liya",
+            "payment diya",
+            "rupaye",
+            "₹",
+        )
+    ):
+        return None
+
+    is_hi = language_code == "hi-IN" or any(
+        k in low for k in ("kitni", "kitna", "batao", "bta", "hai", "hui", "aayi", "meri", "mera")
+    )
+    invoices = list(db.scalars(select(Invoice).where(Invoice.workspace_id == ctx.workspace.id)))
+    products = list(db.scalars(select(Product).where(Product.workspace_id == ctx.workspace.id)))
+    khata = list(db.scalars(select(KhataEntry).where(KhataEntry.workspace_id == ctx.workspace.id)))
+
+    inv_count = len(invoices)
+    total_rev = sum((float(i.total_inr or 0) for i in invoices), 0.0)
+    total_gst = sum((float(i.tax_inr or 0) for i in invoices), 0.0)
+    low_stock = [p for p in products if p.stock_qty <= p.reorder_level]
+    receivable = sum(
+        (float(e.amount_inr or 0) for e in khata if e.entry_type == "credit_sale"), 0.0
+    ) - sum((float(e.amount_inr or 0) for e in khata if e.entry_type == "payment_received"), 0.0)
+
+    if any(k in low for k in ("udhaar", "udhar", "baki", "baaki")):
+        reply = (
+            f"Abhi market se ₹{max(0.0, receivable):,.0f} udhaar lena baaki hai. "
+            f"Total {inv_count} bills bane hain."
+            if is_hi
+            else f"Total receivable udhaar is ₹{max(0.0, receivable):,.0f} "
+            f"across {inv_count} invoices."
+        )
+        badge = "Live Khata"
+    elif any(k in low for k in ("low stock", "stock", "expiry", "expire")):
+        names = ", ".join(p.name for p in low_stock[:2])
+        extra = f" ({names})" if names else ""
+        reply = (
+            f"Abhi {len(products)} total products hain aur {len(low_stock)} low-stock items "
+            f"hain{extra}."
+            if is_hi
+            else f"You have {len(products)} products in inventory and "
+            f"{len(low_stock)} low-stock item(s){extra}."
+        )
+        badge = "Live Inventory"
+    elif any(k in low for k in ("gst", "tax")):
+        reply = (
+            f"Abhi tak {inv_count} bills par total ₹{total_gst:,.0f} GST collect hua hai "
+            f"(CGST ₹{total_gst/2:,.0f} + SGST ₹{total_gst/2:,.0f})."
+            if is_hi
+            else f"Total output GST across {inv_count} invoices is ₹{total_gst:,.0f} "
+            f"(CGST ₹{total_gst/2:,.0f} + SGST ₹{total_gst/2:,.0f})."
+        )
+        badge = "Live GST"
+    else:
+        reply = (
+            f"Abhi tak {inv_count} bills/orders se total ₹{total_rev:,.0f} ki sale hui hai "
+            f"(GST ₹{total_gst:,.0f}). {len(low_stock)} items low stock mein hain."
+            if is_hi
+            else f"Total recorded sales are ₹{total_rev:,.0f} across {inv_count} invoices "
+            f"(GST ₹{total_gst:,.0f}). {len(low_stock)} item(s) are low in stock."
+        )
+        badge = "Live Sales"
+
+    return (
+        {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": False,
+            "intent": "chat",
+            "source_label": badge,
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "spoken_confirmation": reply,
+        },
+        "live_db",
+        "workspace-metrics",
+    )
+
+
 def _dispatch_studio_turn(
     *,
     prompt: str,
     language_code: str,
     current_form: dict[str, Any] | None,
+    current_bill: dict[str, Any] | None = None,
     has_photo: bool,
     history: list[dict[str, str]],
     ctx: TenantContext,
     db: Session,
 ) -> tuple[dict[str, Any], str, str]:
-    """Unified Studio router: open-app/video, glm5.3 builder, Khata, Web, Vision, RAG Chat."""
+    """Unified Studio router: open-app/video, glm5.3 builder, Khata, metrics, Web, RAG Chat."""
     open_res = _detect_open_action(prompt, ctx.workspace.slug)
     if open_res is not None:
         return open_res, "live_guard", "action-launcher"
+
+    metrics_res = _answer_business_metrics(prompt, language_code, ctx, db)
+    if metrics_res is not None:
+        return metrics_res
 
     if _is_store_builder_prompt(prompt):
         data, mod, _ = generate_store_with_glm(
@@ -1471,6 +1734,7 @@ def _dispatch_studio_turn(
         display_brand,
         language_code,
         current_form=current_form,
+        current_bill=current_bill,
         has_photo=has_photo,
         history=history,
         kb_context=kb_context,
@@ -1491,6 +1755,7 @@ def extract_text_to_form(
         prompt=payload.prompt.strip(),
         language_code=payload.language_code,
         current_form=current_form,
+        current_bill=payload.current_bill,
         has_photo=payload.has_photo,
         history=parsed_history,
         ctx=ctx,
@@ -1551,6 +1816,7 @@ async def extract_voice_to_form(
     file: UploadFile = File(...),
     language_code: str = Form(default="unknown"),
     current_form: str = Form(default=""),
+    current_bill: str = Form(default=""),
     has_photo: str = Form(default="false"),
     history: str = Form(default=""),
     ctx: TenantContext = Depends(get_tenant_context),
@@ -1584,12 +1850,14 @@ async def extract_voice_to_form(
         )
 
     parsed_form = _parse_current_form(current_form)
+    parsed_bill = _parse_current_bill(current_bill)
     parsed_history = _parse_history(history)
     has_photo_flag = has_photo.strip().lower() in ("true", "1", "yes")
     extracted, mode, model_id = _dispatch_studio_turn(
         prompt=transcript,
         language_code=detected_lang,
         current_form=parsed_form,
+        current_bill=parsed_bill,
         has_photo=has_photo_flag,
         history=parsed_history,
         ctx=ctx,
@@ -1785,16 +2053,21 @@ async def live_video_turn(
 
     transcript = ""
     detected_lang = language_code if language_code != "unknown" else "en-IN"
-    if audio_bytes and len(audio_bytes) >= 800:
-        stt_res = SarvamSTTAdapter(settings).transcribe(
-            audio_bytes=audio_bytes,
-            filename=audio.filename or "live.webm",
-            content_type=audio.content_type or "audio/webm",
-            language_code=language_code,
-            mode="codemix",
-        )
-        transcript = str(stt_res.get("transcript") or "").strip()
-        detected_lang = str(stt_res.get("language_code") or detected_lang)
+    stt_warn: str | None = None
+    if audio_bytes and len(audio_bytes) >= 3200:
+        try:
+            stt_res = SarvamSTTAdapter(settings).transcribe(
+                audio_bytes=audio_bytes,
+                filename=audio.filename or "live.webm",
+                content_type=audio.content_type or "audio/webm",
+                language_code=language_code,
+                mode="codemix",
+            )
+            transcript = str(stt_res.get("transcript") or "").strip()
+            detected_lang = str(stt_res.get("language_code") or detected_lang)
+        except NexoraError:
+            # Never crash a live video/screen turn on a noisy/short WebM chunk!
+            stt_warn = "Audio unclear — analyzed your screen frame directly."
 
     # Prevent short Auto clips ("Bolo", "Jara") from locking into Gujarati/Odia.
     detected_lang = _resolve_spoken_language(transcript, detected_lang, language_code)
@@ -1804,6 +2077,20 @@ async def live_video_turn(
         img_ct = "image/jpeg"
     data_uri = f"data:{img_ct};base64,{base64.b64encode(image_bytes).decode('utf-8')}"
 
+    # Ground external factual questions with live web search if triggered!
+    web_block = ""
+    web_source_label: str | None = None
+    web_source_url: str | None = None
+    if transcript and detect_web_intent(transcript):
+        web_res = fetch_live_web_data(transcript)
+        if web_res and web_res.summary:
+            web_block = (
+                f"LIVE WEB DATA ({web_res.source_label or 'Web'}): "
+                f"{sanitize_untrusted_text(web_res.summary)[:900]}\n"
+            )
+            web_source_label = web_res.source_label or "Live Web"
+            web_source_url = web_res.source_url or None
+
     parsed_history = _parse_history(history)
     hist_lines = "\n".join(
         f"{t['role']}: {t['content']}" for t in parsed_history[-4:]
@@ -1811,25 +2098,30 @@ async def live_video_turn(
     user_q = (
         sanitize_untrusted_text(transcript)
         if transcript
-        else "Briefly describe what you see in front of the camera right now."
+        else "Analyze what is visible on screen/camera clearly and helpfully."
     )
     prompt = (
-        "You are NEXORA on a LIVE video call with an Indian user looking through their camera. "
-        "Be warm, sharp, honest, and concise. Give the ACTUAL answer/solution RIGHT NOW in "
-        "2–4 short natural spoken sentences (max 55 words) — e.g. for a coding/math problem, "
-        "actually explain the core algorithm/logic and time complexity; for a bill, give the "
-        "exact rates/total; for a packet, give MRP/expiry. NEVER just say 'let's solve it' or "
-        "'chaliye logic samajhte hain' without giving the real answer! "
-        f"CRITICAL LANGUAGE RULE: Reply strictly in the language of the user's latest message "
-        f"(detected hint: {detected_lang}) — NEVER copy an earlier assistant turn's language "
-        "(e.g. Gujarati) if the user just spoke Hindi/Hinglish/English! "
-        "NEVER invent details, prices, dates, or objects not visible!\n"
+        "You are NEXORA — a deeply knowledgeable expert engineer & business co-pilot on a LIVE "
+        "screen/camera call. Give REAL, thorough, accurate help!\n"
+        "- In `summary`: crisp 2–3 spoken sentences (max 50 words) giving the core answer right "
+        "away for voice playback.\n"
+        "- In `detail`: FULL, clear, structured explanation — for coding/LeetCode problems give "
+        "intuition, algorithm steps, edge cases & time/space complexity; for errors explain root "
+        "cause & exact fix; for bills give exact items/totals; for packets give MRP/MFD/expiry.\n"
+        "- In `code`: whenever the screen or question asks for code (LeetCode, bug fix, script, "
+        "SQL, React, Python), return the COMPLETE working runnable code (no placeholders or "
+        "skipped lines!). Set `code` to null if no code is relevant.\n"
+        f"CRITICAL LANGUAGE RULE: Match ONLY the user's latest message language "
+        f"(detected hint: {detected_lang}). NEVER copy an older turn's language! "
+        "NEVER hallucinate prices, dates, or objects not visible on screen!\n"
+        f"{web_block}"
         f"{f'Recent call context:{chr(10)}{hist_lines}{chr(10)}' if hist_lines else ''}"
         f"User just said: '{user_q}'\n"
         "Return ONE STRICT JSON object with exact keys:\n"
-        "- kind: 'bill' (invoice/receipt/parchi), 'product' (retail packet/label/bottle), "
-        "or 'general'\n"
-        "- summary: crisp spoken reply containing the ACTUAL answer/logic directly\n"
+        "- kind: 'bill', 'product', or 'general'\n"
+        "- summary: crisp spoken reply (max 50 words)\n"
+        "- detail: full thorough explanation (markdown-friendly plain text, no fluff)\n"
+        "- code: complete runnable code string (or null)\n"
         "- bill: if kind=='bill', {supplier, invoice_no, date, items: [{name, qty, rate_inr, "
         "total_inr}], subtotal_inr, tax_inr, total_inr}; else null\n"
         "- product: if kind=='product', {name, brand, category, mrp_inr, unit, mfg_date, "
@@ -1848,7 +2140,7 @@ async def live_video_turn(
             }
         ],
         temperature=0.2,
-        timeout_seconds=35.0,
+        timeout_seconds=45.0,
     )
     content = str(((raw.get("choices") or [{}])[0].get("message") or {}).get("content", ""))
     parsed = _extract_json(content) or {}
@@ -1870,7 +2162,9 @@ async def live_video_turn(
         if kind_val == "product" and isinstance(parsed.get("product"), dict)
         else None
     )
-    summary = str(parsed.get("summary") or content.strip()[:220] or "Main dekh rahi hoon — boliye!")
+    summary = str(parsed.get("summary") or content.strip()[:260] or "Main dekh rahi hoon — boliye!")
+    detail = str(parsed.get("detail") or "").strip() or None
+    code_out = str(parsed.get("code") or "").strip() or None
     latency_ms = int((time.perf_counter() - started) * 1000)
 
     WorkspaceRepository(db, ctx.workspace.id).record_audit(
@@ -1883,11 +2177,15 @@ async def live_video_turn(
     db.commit()
 
     return {
-        "transcript": transcript or "Look at camera",
+        "transcript": transcript or (stt_warn or "Analyzed current screen"),
         "detected_language": detected_lang,
         "kind": kind_val,
         "model": "gemma4",
         "summary": summary,
+        "detail": detail,
+        "code": code_out,
+        "source_label": web_source_label,
+        "source_url": web_source_url,
         "bill": bill,
         "product": product,
         "latency_ms": latency_ms,

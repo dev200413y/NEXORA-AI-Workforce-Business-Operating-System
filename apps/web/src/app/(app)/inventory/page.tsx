@@ -57,6 +57,15 @@ export default function InventoryPage() {
     void load();
   }, [load, activeWorkspace?.workspace_id]);
 
+  // Live refresh when a product packet is saved from the floating transparent camera overlay!
+  useEffect(() => {
+    const onRefresh = () => {
+      void load();
+    };
+    window.addEventListener("nexora:inventory-updated", onRefresh);
+    return () => window.removeEventListener("nexora:inventory-updated", onRefresh);
+  }, [load]);
+
   const handleScanPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;

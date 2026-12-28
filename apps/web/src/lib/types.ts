@@ -486,7 +486,17 @@ export interface StudioExtractResponse {
   mime_type: string | null;
 }
 
+export interface StoreShowcaseProduct {
+  name: string;
+  category: string;
+  price_inr: number;
+  unit: string;
+  badge?: string | null;
+  description?: string;
+}
+
 export interface StoreConfigData {
+  store_name?: string | null;
   hero_headline: string;
   tagline: string;
   business_type: string;
@@ -498,6 +508,8 @@ export interface StoreConfigData {
   whatsapp_number?: string | null;
   announcement?: string | null;
   highlights: string[];
+  categories?: string[];
+  showcase_products?: StoreShowcaseProduct[];
   faqs: Array<{ q: string; a: string }>;
   model_id: string;
 }

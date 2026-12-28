@@ -9,6 +9,7 @@ import {
 import "@/app/globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-provider";
+import { LiveAssistantProvider } from "@/components/live-assistant-provider";
 
 const gelasio = Gelasio({
   subsets: ["latin"],
@@ -50,7 +51,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-screen antialiased">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <LiveAssistantProvider>{children}</LiveAssistantProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

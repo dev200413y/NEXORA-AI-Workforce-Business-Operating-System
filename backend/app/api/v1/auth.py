@@ -6,6 +6,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -219,11 +220,119 @@ def logout(response: Response) -> dict[str, bool]:
     return {"ok": True}
 
 
+class FirebaseLoginRequest(BaseModel):
+    id_token: str = Field(min_length=20, max_length=4096)
+    workspace_name: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/firebase", response_model=AuthSessionOut)
+def firebase_login(
+    payload: FirebaseLoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthSessionOut:
+    """Verify a Firebase Google Sign-In ID token via Google's public certs & issue NEXORA JWT."""
+    settings = get_settings()
+    project_id = settings.firebase_project_id.strip()
+    if not project_id:
+        raise NexoraError(
+            "Firebase Auth is not configured on this server.",
+            status_code=503,
+            code="firebase_not_configured",
+        )
+
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token as google_id_token
+
+        claims = google_id_token.verify_firebase_token(
+            payload.id_token,
+            google_requests.Request(),
+            audience=project_id,
+        )
+    except Exception as exc:
+        raise NexoraError(
+            f"Invalid or expired Google/Firebase sign-in token ({type(exc).__name__}).",
+            status_code=401,
+            code="invalid_firebase_token",
+        ) from exc
+
+    email = str(claims.get("email") or "").lower().strip()
+    if not email:
+        raise NexoraError(
+            "Google account did not provide a verified email address.",
+            status_code=400,
+            code="missing_email",
+        )
+
+    user = db.scalar(select(User).where(User.email == email))
+    if not user:
+        display_name = str(claims.get("name") or email.split("@")[0]).strip()[:120]
+        default_ws = f"{display_name.split()[0]}'s Workspace"
+        ws_label = (payload.workspace_name or default_ws).strip()[:120]
+        org = Organization(name=ws_label, slug=_slugify(ws_label))
+        # Random unusable bcrypt password — user authenticates via Firebase Google ID tokens.
+        user = User(
+            email=email,
+            full_name=display_name,
+            password_hash=hash_password(uuid.uuid4().hex + uuid.uuid4().hex),
+            is_active=True,
+            is_demo=False,
+        )
+        db.add_all([org, user])
+        db.flush()
+
+        workspace = Workspace(
+            organization_id=org.id,
+            name=ws_label,
+            slug=_slugify(ws_label),
+            workspace_type="business",
+            is_demo=False,
+        )
+        db.add(workspace)
+        db.flush()
+
+        db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="owner"))
+
+        for health in collect_integration_health(settings):
+            db.add(
+                Integration(
+                    workspace_id=workspace.id,
+                    provider=health.provider,
+                    display_name=health.display_name,
+                    category=health.category,
+                    status=health.status,
+                    scopes_json=health.scopes,
+                    last_health_check_at=health.checked_at,
+                    last_error=health.last_error,
+                    config_meta_json=health.meta,
+                )
+            )
+
+        db.add(
+            AuditLog(
+                workspace_id=workspace.id,
+                actor_user_id=user.id,
+                event_type="auth.firebase_registered",
+                entity_type="workspace",
+                entity_id=workspace.id,
+                metadata_json={"provider": "firebase_google", "project_id": project_id},
+            )
+        )
+        db.commit()
+        return _issue_session(db=db, response=response, user=user, active_workspace_id=workspace.id)
+
+    if not user.is_active:
+        raise NexoraError("This account is disabled.", status_code=403, code="account_disabled")
+    return _issue_session(db=db, response=response, user=user)
+
+
 @router.get("/providers")
 def auth_providers() -> dict[str, bool]:
     """Honestly report which sign-in methods are live in this environment."""
     settings = get_settings()
     return {
+        "firebase_auth_enabled": bool(settings.firebase_project_id.strip()),
         "google_oauth_configured": settings.google_oauth_configured,
         "demo_login_enabled": settings.enable_demo_login,
     }

@@ -39,12 +39,17 @@ export function StudioStoreArtifact({ config, storefrontPath }: StudioStoreArtif
 
       {/* Hero Preview */}
       <div className="space-y-2.5 p-4">
-        <span
-          className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
-          style={{ backgroundColor: config.primary_color || "#D94E2A" }}
-        >
-          {config.delivery_badge}
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+            style={{ backgroundColor: config.primary_color || "#2D6A4F" }}
+          >
+            {config.delivery_badge}
+          </span>
+          {config.store_name && (
+            <span className="text-[11px] font-bold text-[#141110]">{config.store_name}</span>
+          )}
+        </div>
         <h3
           className="text-lg font-extrabold leading-tight text-[#141110]"
           style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
@@ -52,6 +57,25 @@ export function StudioStoreArtifact({ config, storefrontPath }: StudioStoreArtif
           {config.hero_headline}
         </h3>
         <p className="text-xs leading-relaxed text-[#4F403B]">{config.tagline}</p>
+
+        {config.showcase_products && config.showcase_products.length > 0 && (
+          <div className="grid grid-cols-2 gap-1.5 pt-1">
+            {config.showcase_products.slice(0, 4).map((p, i) => (
+              <div
+                key={`${p.name}-${i}`}
+                className="rounded-lg border border-black/8 bg-white/90 px-2 py-1.5 text-[10px]"
+              >
+                <p className="truncate font-bold text-[#141110]">{p.name}</p>
+                <p
+                  className="font-semibold tabular-nums"
+                  style={{ color: config.primary_color || "#2D6A4F", fontFamily: "system-ui, sans-serif" }}
+                >
+                  ₹{p.price_inr} · {p.unit}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
 
         {config.highlights?.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
