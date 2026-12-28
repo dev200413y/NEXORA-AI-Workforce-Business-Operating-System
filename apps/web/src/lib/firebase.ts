@@ -3,21 +3,28 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 
-// Public Firebase Web App config for project `nexora-2f365`.
-// (Safe client-side identifiers — never place Admin SDK service account secrets here.)
+// Strictly load Firebase Web App config from environment variables (zero hardcoded keys in repo).
+// Configure NEXT_PUBLIC_FIREBASE_* in apps/web/.env.local (local) and AWS Amplify Env Vars (prod).
 const firebaseConfig = {
-  apiKey:
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyBv4tLQCC3wea2yS84R5KJ42gqp4oTe34Y",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "nexora-2f365.firebaseapp.com",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "nexora-2f365",
-  storageBucket:
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "nexora-2f365.firebasestorage.app",
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "706953713474",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:706953713474:web:6700a045c06901a71a5adb",
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-EK3VSPH1JV",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "",
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "",
 };
 
+export function isFirebaseConfigured(): boolean {
+  return Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
+}
+
 export function getFirebaseApp(): FirebaseApp {
+  if (!isFirebaseConfigured()) {
+    throw new Error(
+      "Firebase Google Sign-In is missing NEXT_PUBLIC_FIREBASE_* environment variables."
+    );
+  }
   return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 }
 
