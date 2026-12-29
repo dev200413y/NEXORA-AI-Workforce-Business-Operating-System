@@ -114,3 +114,14 @@ def test_samvaad_status_and_honest_outbound_and_gmail_gates(client: TestClient) 
     )
     assert gmail_no_tok.status_code == 401
     assert gmail_no_tok.json()["error"]["code"] == "google_token_required"
+
+
+def test_web_lookup_never_hijacks_google_calendar_or_reminders() -> None:
+    from app.agents.web_lookup import detect_web_intent
+
+    assert detect_web_intent("10 बजे की set कर दो calendar में show हो Google Calendar.") is False
+    assert detect_web_intent("Remind me today at 5 PM to pay supplier on Google Calendar") is False
+    assert detect_web_intent("Aaj ka payment reminder set kar do") is False
+    assert detect_web_intent("Rohan ko mail kar do") is False
+    assert detect_web_intent("Delhi mein weather kitna hai?") is True
+    assert detect_web_intent("USD to INR rate today") is True

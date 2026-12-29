@@ -62,9 +62,18 @@ _FX_RE = re.compile(
     re.IGNORECASE,
 )
 _NEWS_RE = re.compile(
-    r"\b(news|headline|latest|today|aaj ka|gold rate|silver rate|cricket|score|match|ipl|"
-    r"nifty|sensex|stock price|bitcoin|btc|petrol|diesel|who won|result)\b"
+    r"\b(news|headline|latest news|today'?s news|aaj ki khabar|gold rate|silver rate|cricket|score|"
+    r"match|ipl|nifty|sensex|stock price|bitcoin|btc|petrol|diesel|who won|result)\b"
     r"|खबर|न्यूज़|ताज़ा|सोने का भाव|क्रिकेट|स्कोर",
+    re.IGNORECASE,
+)
+
+# Never hijack workspace/action commands (Calendar, Gmail, Drive, Sheets, reminders, bills)
+_ACTION_EXCLUSION_RE = re.compile(
+    r"\b(google calendar|calendar|google sheets?|google drive|google docs?|google meet|gmail|"
+    r"google mail|google maps?|remind|reminder|alarm|schedule|meeting|appointment|"
+    r"email|mail|bill|invoice|inventory|product add|stock)\b"
+    r"|कैलेंडर|रिमाइंडर|याद दिला|मीटिंग|ईमेल|मेल|बिल|इन्वेंटरी",
     re.IGNORECASE,
 )
 
@@ -85,11 +94,20 @@ def detect_web_intent(text: str) -> bool:
     lower = clean.lower()
     if _WEATHER_RE.search(clean) or _FX_RE.search(clean) or _NEWS_RE.search(clean):
         return True
+    # Workspace actions like "10 baje ka Google Calendar set kar do" must never hit web search.
+    if _ACTION_EXCLUSION_RE.search(clean):
+        return False
+    if "google " in lower and not any(
+        w in lower
+        for w in ("google search", "google karo", "google pe search", "google par search")
+    ):
+        return False
     return any(
         k in lower
         for k in (
             "search ",
-            "google ",
+            "google search",
+            "google karo",
             "internet",
             "online check",
             "net se",
