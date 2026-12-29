@@ -9,6 +9,7 @@ import {
   Clock,
   CloudSun,
   Copy,
+  ExternalLink,
   FileUp,
   Globe2,
   ImagePlus,
@@ -94,6 +95,7 @@ export default function NexoraStudioPage() {
     runVoicePrompt,
     analyzeImageFile,
     uploadKnowledgeDoc,
+    openPopOut,
     clearError,
   } = useLiveAssistant();
 
@@ -386,6 +388,18 @@ export default function NexoraStudioPage() {
             <FileUp className="h-4 w-4 text-[#9A5B13]" />
             Upload Doc
           </button>
+
+          {liveActive && (
+            <button
+              type="button"
+              onClick={() => openPopOut()}
+              title="Pop out floating window when switching to LeetCode / Zoom / another app"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4E6EE] bg-[#F2FAFD] px-3.5 py-2.5 text-xs font-bold text-[#0E7C90] transition hover:bg-[#E1F3FF]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Pop Out
+            </button>
+          )}
         </div>
 
         {/* Live Response + Full Detail / Code Showcase Card */}

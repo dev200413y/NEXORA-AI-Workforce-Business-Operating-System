@@ -2,13 +2,12 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Camera,
   CheckCircle2,
   ExternalLink,
-  Eye,
   Loader2,
   Maximize2,
   Mic,
@@ -135,6 +134,7 @@ interface LiveAssistantContextValue {
   uploadKnowledgeDoc: (file: File) => Promise<void>;
   clearError: () => void;
   showOverlay: () => void;
+  openPopOut: () => void;
 }
 
 const LiveAssistantContext = createContext<LiveAssistantContextValue | null>(null);
@@ -149,6 +149,7 @@ const FREE_GUEST_TURNS = 10;
 
 export function LiveAssistantProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, activeWorkspace, demoLogin } = useAuth();
 
   const [selectedLang, setSelectedLangState] = useState(STUDIO_LANGUAGES[0]);
@@ -156,7 +157,6 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   const [liveMode, setLiveMode] = useState<LiveMode>("voice");
   const [overlayVisible, setOverlayVisible] = useState(false);
   const [overlaySize, setOverlaySize] = useState<OverlaySize>("pip");
-  const [glassOpacity, setGlassOpacity] = useState(38); // 18..94 — crisp see-through glass default
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [orbState, setOrbState] = useState<OrbState>("idle");
   const [muted, setMuted] = useState(false);
@@ -1004,9 +1004,6 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   const startCall = useCallback(
     async (mode: LiveMode = "voice") => {
       unlockAudio();
-      // Open OS-level Always-On-Top PiP synchronously inside the click gesture
-      // (before ANY await!) so Chrome/Edge never blocks it on Voice, Camera, or Screen!
-      void openPipRef.current(true);
       setError(null);
       if (!(await ensureAuth())) return;
       setLiveActive(true);
@@ -1030,10 +1027,6 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
       if (!liveActiveRef.current) {
         await startCall(mode);
         return;
-      }
-      // Keep Always-On-Top PiP open across Voice, Camera & Screen modes!
-      if (!pipWinRef.current || pipWinRef.current.closed) {
-        void openPipRef.current(true);
       }
       const ok = await attachVisualMode(mode);
       if (ok && overlaySize === "pill") setOverlaySize("pip");
@@ -1426,7 +1419,8 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
     }
   };
 
-  const overlayBg = `rgba(17, 20, 27, ${Math.min(0.94, Math.max(0.16, glassOpacity / 100))})`;
+  const overlayBg = "rgba(17, 20, 27, 0.44)";
+  const onStudioPage = pathname === "/studio" || pathname === "/ask";
   const stateLabel =
     orbState === "thinking"
       ? "Thinking…"
@@ -1472,6 +1466,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         uploadKnowledgeDoc,
         clearError: () => setError(null),
         showOverlay: () => setOverlayVisible(true),
+        openPopOut: () => void openAlwaysOnTopPip(),
       }}
     >
       {children}
@@ -1488,8 +1483,8 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px opacity-0"
       />
 
-      {/* Global Floating Transparent Glass PiP Overlay — hidden while OS-level Always-On-Top PiP window is open so only ONE card ever shows */}
-      {overlayVisible && !pipOpen && (
+      {/* Global Floating Transparent Glass Overlay — shown ONLY after leaving /studio or /ask (and hidden when OS PiP is open) */}
+      {overlayVisible && !pipOpen && !onStudioPage && (
         <div
           className={`fixed z-[80] overflow-hidden rounded-3xl border border-white/25 text-white shadow-[0_24px_60px_-15px_rgba(0,0,0,0.6)] backdrop-blur-xl transition-[width,max-height] duration-200 ${
             overlaySize === "pill"
@@ -1798,22 +1793,6 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
                     )}
                   </div>
                 )}
-              </div>
-
-              {/* Glass Transparency Control — see packets/inventory/website behind! */}
-              <div className="flex items-center gap-2 text-[10px] text-white/70">
-                <Eye className="h-3 w-3 shrink-0" />
-                <span className="shrink-0">Glass</span>
-                <input
-                  type="range"
-                  min={18}
-                  max={94}
-                  value={glassOpacity}
-                  onChange={(e) => setGlassOpacity(Number(e.target.value))}
-                  aria-label="Overlay transparency"
-                  className="h-1 flex-1 accent-amber-400"
-                />
-                <span className="w-7 text-right font-mono">{glassOpacity}%</span>
               </div>
 
               {/* Quick Continuous Mode Switcher (Never drops voice call!) */}
