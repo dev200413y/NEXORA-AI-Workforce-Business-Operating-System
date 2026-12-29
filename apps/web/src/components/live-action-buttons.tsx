@@ -38,13 +38,18 @@ export function LiveActionButtons({ draft, compact = false, onStatus }: LiveActi
   }, [draft.title, draft.email_to]);
 
   useEffect(() => {
+    const hintDigits = (draft.contact_hint || "").replace(/\D/g, "");
+    if (hintDigits.length >= 10 && hintDigits.length <= 12) {
+      setPhone(hintDigits.slice(-10));
+      return;
+    }
     try {
       const saved = window.localStorage.getItem("nexora_user_phone") || "";
       if (saved) setPhone(saved);
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [draft.contact_hint]);
 
   const isGmail = draft.task_type === "gmail_draft";
 

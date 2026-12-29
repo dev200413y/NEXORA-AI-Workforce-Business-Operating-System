@@ -26,6 +26,7 @@ from app.api.v1.builder import (
     upsert_store_config,
 )
 from app.api.v1.knowledge import retrieve_knowledge
+from app.api.v1.samvaad import trigger_samvaad_outbound_call
 from app.api.v1.vyapar import KhataCreateIn, record_khata_entry
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -1785,6 +1786,122 @@ def _create_product_from_voice(
     )
 
 
+_PHONE_CALL_RE = re.compile(
+    r"(?:\b(call me|ring me|phone me|mujhe call|call kar|phone kar|call lagao|call karke)\b"
+    r"|call\s*(?:कर|लगा|करो|कीजिए|सकते)"
+    r"|phone\s*(?:कर|लगा|करो)"
+    r"|कॉल\s*कर|फोन\s*कर|मुझे\s*कॉल)",
+    re.IGNORECASE,
+)
+
+
+def _extract_spoken_phone(prompt: str) -> str | None:
+    compact = re.sub(r"[\s\-()]+", "", prompt or "")
+    m = re.search(r"(?:\+?91)?([6-9]\d{9})\b", compact)
+    return m.group(1) if m else None
+
+
+def _handle_phone_call_prompt(
+    prompt: str,
+    language_code: str,
+    ctx: TenantContext,
+    db: Session,
+) -> tuple[dict[str, Any], str, str] | None:
+    low = (prompt or "").lower()
+    if "video call" in low or "वीडियो कॉल" in prompt:
+        return None
+    if not _PHONE_CALL_RE.search(prompt or ""):
+        return None
+    settings = get_settings()
+    phone = _extract_spoken_phone(prompt)
+    is_hi = language_code == "hi-IN" or bool(re.search(r"[\u0900-\u097F]", prompt))
+    from_num = settings.samvaad_phone_number
+
+    if phone and not ctx.workspace.is_demo and settings.samvaad_outbound_configured:
+        try:
+            call_res = trigger_samvaad_outbound_call(
+                phone_number=phone,
+                reminder_text=prompt[:180],
+                due_label="Now",
+                ctx=ctx,
+                db=db,
+            )
+            return (
+                {
+                    "is_action": True,
+                    "is_update": False,
+                    "should_prompt_login": False,
+                    "needs_photo": False,
+                    "intent": "action",
+                    "title": f"Phone call to {call_res['to_number']}",
+                    "task_type": "reminder",
+                    "due_label": "Now",
+                    "priority": "high",
+                    "contact_hint": phone,
+                    "spoken_confirmation": (
+                        f"अभी आपके number {call_res['to_number']} पर {from_num} से "
+                        "live call लगा रही हूँ!"
+                        if is_hi
+                        else f"Calling {call_res['to_number']} right now from {from_num}!"
+                    ),
+                },
+                "live_samvaad",
+                "sarvam-samvaad-outbound",
+            )
+        except NexoraError as exc:
+            return (
+                {
+                    "is_action": True,
+                    "is_update": False,
+                    "should_prompt_login": False,
+                    "needs_photo": False,
+                    "intent": "action",
+                    "title": f"Phone call to {phone}",
+                    "task_type": "reminder",
+                    "due_label": "Now",
+                    "priority": "high",
+                    "contact_hint": phone,
+                    "spoken_confirmation": exc.message,
+                },
+                "live_samvaad_error",
+                "sarvam-samvaad-outbound",
+            )
+
+    if ctx.workspace.is_demo:
+        msg = (
+            f"Live call ({from_num}) ke liye pehle Google se sign in karein, "
+            "phir screen par 'Call me' button dabayein!"
+            if is_hi
+            else f"Sign in with Google first, then tap 'Call me' to ring from {from_num}!"
+        )
+    elif not settings.samvaad_outbound_configured:
+        msg = f"Add SAMVAAD_API_KEY on ECS to enable live calls from {from_num}."
+    else:
+        msg = (
+            f"Apna 10-digit mobile number boliye ya screen par 'Call me' mein daaliye — "
+            f"{from_num} se turant call lag jayegi!"
+            if is_hi
+            else f"Share your 10-digit number or enter it in 'Call me' to ring from {from_num}!"
+        )
+    return (
+        {
+            "is_action": True,
+            "is_update": False,
+            "should_prompt_login": ctx.workspace.is_demo,
+            "needs_photo": False,
+            "intent": "action",
+            "title": "Phone call reminder" if not phone else f"Call reminder ({phone})",
+            "task_type": "reminder",
+            "due_label": "Now",
+            "priority": "high",
+            "contact_hint": phone,
+            "spoken_confirmation": msg,
+        },
+        "live_guard",
+        "sarvam-samvaad-outbound",
+    )
+
+
 def _dispatch_studio_turn(
     *,
     prompt: str,
@@ -1859,6 +1976,10 @@ def _dispatch_studio_turn(
         prod_res = _create_product_from_voice(prompt, language_code, ctx, db)
         if prod_res is not None:
             return prod_res
+
+    phone_res = _handle_phone_call_prompt(prompt, language_code, ctx, db)
+    if phone_res is not None:
+        return phone_res
 
     kb_hits = retrieve_knowledge(db, workspace_id=ctx.workspace.id, query=prompt, limit=3)
     kb_context = "\n".join(

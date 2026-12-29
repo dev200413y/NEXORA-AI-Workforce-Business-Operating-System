@@ -540,13 +540,15 @@ def get_samvaad_status() -> dict[str, Any]:
     }
 
 
-@router.post("/samvaad/call-me", status_code=201)
-def samvaad_outbound_call_me(
-    payload: SamvaadOutboundCallIn,
-    ctx: TenantContext = Depends(get_tenant_context),
-    db: Session = Depends(get_db),
+def trigger_samvaad_outbound_call(
+    *,
+    phone_number: str,
+    reminder_text: str,
+    due_label: str,
+    ctx: TenantContext,
+    db: Session,
 ) -> dict[str, Any]:
-    """Trigger a real instant outbound call from the user's rented Sarvam Samvaad line."""
+    """Reusable helper that places a real instant call via Sarvam Samvaad Outbounds API."""
     if ctx.workspace.is_demo:
         raise NexoraError(
             "Sign in with Google or your own account to trigger live phone calls.",
@@ -561,8 +563,8 @@ def samvaad_outbound_call_me(
             status_code=503,
             code="samvaad_api_key_missing",
         )
-    to_number = _normalize_in_phone(payload.phone_number)
-    clean_text = sanitize_untrusted_text(payload.reminder_text)
+    to_number = _normalize_in_phone(phone_number)
+    clean_text = sanitize_untrusted_text(reminder_text)
     url = (
         f"https://apps.sarvam.ai/api/outbounds/v1/orgs/{s.samvaad_org_id.strip()}"
         f"/workspaces/{s.samvaad_workspace_id.strip()}/outbounds"
@@ -633,3 +635,19 @@ def samvaad_outbound_call_me(
         "call_id": data.get("id") or data.get("call_id"),
         "message": f"Calling {to_number} now from {s.samvaad_phone_number}!",
     }
+
+
+@router.post("/samvaad/call-me", status_code=201)
+def samvaad_outbound_call_me(
+    payload: SamvaadOutboundCallIn,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Trigger a real instant outbound call from the user's rented Sarvam Samvaad line."""
+    return trigger_samvaad_outbound_call(
+        phone_number=payload.phone_number,
+        reminder_text=payload.reminder_text,
+        due_label=payload.due_label,
+        ctx=ctx,
+        db=db,
+    )

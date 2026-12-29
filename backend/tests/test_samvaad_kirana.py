@@ -125,3 +125,21 @@ def test_web_lookup_never_hijacks_google_calendar_or_reminders() -> None:
     assert detect_web_intent("Rohan ko mail kar do") is False
     assert detect_web_intent("Delhi mein weather kitna hai?") is True
     assert detect_web_intent("USD to INR rate today") is True
+
+
+def test_voice_phone_call_intent_extracts_number_and_blocks_demo(client: TestClient) -> None:
+    demo_tok = client.post("/api/v1/auth/demo", json={"account": "retail"}).json()["access_token"]
+    res = client.post(
+        "/api/v1/studio/extract",
+        headers={"Authorization": f"Bearer {demo_tok}"},
+        json={
+            "prompt": "क्या तुम मुझे अभी call कर सकते हो? मेरा number है 8864993050.",
+            "language_code": "hi-IN",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["intent"] == "action"
+    assert body["is_action"] is True
+    assert body["contact_hint"] == "8864993050"
+    assert "+917965865417" in body["spoken_confirmation"]
