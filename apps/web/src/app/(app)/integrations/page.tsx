@@ -1,50 +1,198 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  ExternalLink,
+  Calendar,
+  Check,
+  Code2,
+  CreditCard,
+  FileSpreadsheet,
+  Globe,
+  HardDrive,
   Link2,
   Loader2,
   Mail,
-  PlugZap,
+  MessageCircle,
+  MessageSquare,
+  NotebookPen,
+  PhoneCall,
+  Plus,
   Search,
+  ShoppingBag,
+  Sparkles,
   Unlink,
+  Workflow,
+  X,
 } from "lucide-react";
-import { apiRequest, ApiError, formatRelativeTime } from "@/lib/api";
+import { apiRequest, ApiError } from "@/lib/api";
 import type { IntegrationHealth } from "@/lib/types";
-import { StatusBadge } from "@/components/status-badge";
 import { ErrorPanel, LoadingPanel } from "@/components/state-panels";
 
 const GOOGLE_PROVIDERS = new Set(["google_gmail", "google_calendar", "google_drive"]);
 
-const CATEGORY_LABELS: Record<string, string> = {
-  all: "All Connectors",
-  sarvam: "Sarvam AI",
-  google_workspace: "Google Workspace",
-  communication: "Communication",
-  commerce: "Commerce & UPI",
-  productivity: "Productivity",
-  engineering: "Engineering",
-  automation: "MCP & Webhooks",
-  voice: "Voice / Calling",
+interface BrandMeta {
+  shortName: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  bg: string;
+  fg: string;
+  group: "google" | "communication" | "commerce" | "dev" | "sarvam";
+  popular?: boolean;
+}
+
+const BRAND_MAP: Record<string, BrandMeta> = {
+  google_gmail: {
+    shortName: "Gmail",
+    desc: "Read threads, draft replies & send emails with your approval.",
+    icon: Mail,
+    bg: "#FEECEB",
+    fg: "#D93025",
+    group: "google",
+    popular: true,
+  },
+  google_calendar: {
+    shortName: "Google Calendar",
+    desc: "Check free slots, schedule follow-ups & sync reminders.",
+    icon: Calendar,
+    bg: "#E8F0FE",
+    fg: "#1A73E8",
+    group: "google",
+    popular: true,
+  },
+  google_drive: {
+    shortName: "Google Drive & Sheets",
+    desc: "Export GST sheets, inventory logs & read uploaded docs.",
+    icon: HardDrive,
+    bg: "#E6F4EA",
+    fg: "#137333",
+    group: "google",
+    popular: true,
+  },
+  whatsapp: {
+    shortName: "WhatsApp Business",
+    desc: "Send order updates, reminders & reply to customers.",
+    icon: MessageCircle,
+    bg: "#E7F8EE",
+    fg: "#16A34A",
+    group: "communication",
+    popular: true,
+  },
+  slack: {
+    shortName: "Slack",
+    desc: "Post low-stock alerts, approval pings & daily summaries.",
+    icon: MessageSquare,
+    bg: "#F3E8F6",
+    fg: "#611F69",
+    group: "communication",
+  },
+  telephony: {
+    shortName: "Phone Calling",
+    desc: "Inbound & outbound AI voice calls with Sarvam Samvaad.",
+    icon: PhoneCall,
+    bg: "#FFF1EB",
+    fg: "#C2411F",
+    group: "communication",
+  },
+  razorpay: {
+    shortName: "Razorpay & UPI",
+    desc: "Generate payment links on invoices & track settlements.",
+    icon: CreditCard,
+    bg: "#E8EDFE",
+    fg: "#1D4ED8",
+    group: "commerce",
+    popular: true,
+  },
+  shopify: {
+    shortName: "Shopify",
+    desc: "Keep products, stock counts & store orders in sync.",
+    icon: ShoppingBag,
+    bg: "#ECFDF5",
+    fg: "#047857",
+    group: "commerce",
+  },
+  notion: {
+    shortName: "Notion",
+    desc: "Sync SOPs, policies & meeting notes to Knowledge Base.",
+    icon: NotebookPen,
+    bg: "#F1F5F9",
+    fg: "#0F172A",
+    group: "dev",
+    popular: true,
+  },
+  github: {
+    shortName: "GitHub",
+    desc: "Browse repos, draft issues & summarize pull requests.",
+    icon: Code2,
+    bg: "#F1F5F9",
+    fg: "#111827",
+    group: "dev",
+  },
+  linear: {
+    shortName: "Linear & Jira",
+    desc: "Turn voice notes into structured bugs & team tickets.",
+    icon: Workflow,
+    bg: "#EEF2FF",
+    fg: "#4F46E5",
+    group: "dev",
+  },
+  custom_mcp: {
+    shortName: "Custom MCP",
+    desc: "Connect any HTTPS MCP server or signed internal webhook.",
+    icon: Globe,
+    bg: "#E6F4FA",
+    fg: "#0E7C90",
+    group: "dev",
+    popular: true,
+  },
 };
 
-function groupKey(item: IntegrationHealth): string {
-  if (item.provider.startsWith("sarvam")) return "sarvam";
-  if (GOOGLE_PROVIDERS.has(item.provider)) return "google_workspace";
-  return item.category || "other";
+function getBrand(item: IntegrationHealth): BrandMeta {
+  if (BRAND_MAP[item.provider]) return BRAND_MAP[item.provider];
+  if (item.provider.startsWith("sarvam")) {
+    return {
+      shortName: item.display_name.replace(/^Sarvam\s+/i, ""),
+      desc:
+        typeof item.meta?.model === "string"
+          ? `Connected live on model ${item.meta.model}.`
+          : "Core Sarvam AI engine active on backend.",
+      icon: Sparkles,
+      bg: "#FFF0E9",
+      fg: "#C7441B",
+      group: "sarvam",
+    };
+  }
+  return {
+    shortName: item.display_name,
+    desc: item.category.replaceAll("_", " "),
+    icon: FileSpreadsheet,
+    bg: "#F3F4F6",
+    fg: "#374151",
+    group: "dev",
+  };
 }
+
+const FILTER_TABS = [
+  { id: "popular", label: "Recommended" },
+  { id: "all", label: "All" },
+  { id: "google", label: "Google" },
+  { id: "communication", label: "Messaging" },
+  { id: "commerce", label: "Payments & Store" },
+  { id: "dev", label: "Work & MCP" },
+  { id: "sarvam", label: "Sarvam AI" },
+] as const;
 
 export default function IntegrationsPage() {
   const [items, setItems] = useState<IntegrationHealth[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState("all");
+  const [activeTab, setActiveTab] = useState<string>("popular");
   const [query, setQuery] = useState("");
-  const [busyProvider, setBusyProvider] = useState<string | null>(null);
+  const [selected, setSelected] = useState<IntegrationHealth | null>(null);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showGoogleGuide, setShowGoogleGuide] = useState(false);
+  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [mcpName, setMcpName] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,7 +201,7 @@ export default function IntegrationsPage() {
       const res = await apiRequest<IntegrationHealth[]>("/api/v1/integrations");
       setItems(res);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load integration health.");
+      setError(err instanceof ApiError ? err.message : "Failed to load connectors.");
     } finally {
       setLoading(false);
     }
@@ -63,243 +211,390 @@ export default function IntegrationsPage() {
     void load();
   }, [load]);
 
-  const handleConnectGoogle = async (provider: string) => {
-    setBusyProvider(provider);
+  const isConnected = (item: IntegrationHealth) =>
+    item.status === "live" || Boolean(item.meta?.connected);
+
+  const handleConnect = async (item: IntegrationHealth) => {
+    if (!GOOGLE_PROVIDERS.has(item.provider)) {
+      setSelected(item);
+      setNotice(null);
+      return;
+    }
+    setBusy(true);
     setNotice(null);
-    setShowGoogleGuide(false);
     try {
       const res = await apiRequest<{ auth_url: string }>("/api/v1/integrations/google/start");
       if (res.auth_url) {
         window.location.href = res.auth_url;
       }
     } catch (err) {
-      if (err instanceof ApiError && err.code === "google_oauth_not_configured") {
-        setShowGoogleGuide(true);
-        setNotice(err.message);
-      } else {
-        setNotice(err instanceof ApiError ? err.message : "Could not start Google OAuth.");
-      }
+      setSelected(item);
+      setNotice(
+        err instanceof ApiError
+          ? err.message
+          : "Google OAuth keys are not configured on this server yet."
+      );
     } finally {
-      setBusyProvider(null);
+      setBusy(false);
     }
   };
 
-  const handleDisconnect = async (provider: string) => {
-    setBusyProvider(provider);
+  const handleDisconnect = async (item: IntegrationHealth) => {
+    setBusy(true);
     setNotice(null);
     try {
-      await apiRequest(`/api/v1/integrations/${encodeURIComponent(provider)}/disconnect`, {
+      await apiRequest(`/api/v1/integrations/${encodeURIComponent(item.provider)}/disconnect`, {
         method: "POST",
       });
-      setNotice(`Disconnected ${provider} cleanly.`);
       await load();
+      setSelected(null);
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : "Could not disconnect.");
     } finally {
-      setBusyProvider(null);
+      setBusy(false);
     }
   };
 
-  const categories = useMemo(() => {
-    const keys = new Set<string>(["all"]);
-    items.forEach((it) => keys.add(groupKey(it)));
-    return Array.from(keys);
-  }, [items]);
-
-  const filtered = useMemo(() => {
+  const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
-      const catOk = category === "all" || groupKey(item) === category;
+      const brand = getBrand(item);
+      const tabOk =
+        activeTab === "all"
+          ? true
+          : activeTab === "popular"
+            ? Boolean(brand.popular)
+            : brand.group === activeTab;
       const qOk =
         !q ||
-        item.display_name.toLowerCase().includes(q) ||
-        item.provider.toLowerCase().includes(q) ||
-        item.supported_actions.some((a) => a.toLowerCase().includes(q));
-      return catOk && qOk;
+        brand.shortName.toLowerCase().includes(q) ||
+        brand.desc.toLowerCase().includes(q) ||
+        item.provider.toLowerCase().includes(q);
+      return tabOk && qOk;
     });
-  }, [category, items, query]);
+  }, [activeTab, items, query]);
 
-  const googleConnected = items.some(
-    (it) =>
-      it.provider === "google_gmail" &&
-      (it.status === "live" || Boolean(it.meta?.connected))
+  const connectedCount = useMemo(
+    () => items.filter((i) => isConnected(i)).length,
+    [items]
   );
 
-  if (loading) return <LoadingPanel label="Checking registered connectors..." />;
+  if (loading) return <LoadingPanel label="Loading connectors..." />;
   if (error) return <ErrorPanel message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-5">
-      {/* Header + Featured Gmail / Google Suite Connect Banner */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mx-auto max-w-5xl space-y-6">
+      {/* Clean Claude-style Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
-            Connectors &amp; Adapter Health
+          <h1
+            className="text-2xl font-bold tracking-tight text-ink"
+            style={{ fontFamily: "var(--font-bricolage), system-ui, sans-serif" }}
+          >
+            Connectors
           </h1>
-          <p className="mt-0.5 text-sm text-ink-muted">
-            Honest status for Sarvam AI + external agent connectors (Gmail, Calendar, Drive,
-            WhatsApp, Slack, Razorpay, Shopify, Notion, GitHub, Linear &amp; Custom MCP).
+          <p className="mt-1 text-sm text-ink-muted">
+            Connect tools so NEXORA can read, draft, and act with your approval.{" "}
+            <span className="font-semibold text-ink">{connectedCount} active</span>
           </p>
         </div>
+
         <button
           type="button"
-          onClick={() =>
-            googleConnected
-              ? void handleDisconnect("google_gmail")
-              : void handleConnectGoogle("google_gmail")
-          }
-          disabled={busyProvider !== null}
-          className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition ${
-            googleConnected
-              ? "border bg-surface text-ink hover:bg-surface-muted"
-              : "bg-accent text-white hover:opacity-90"
-          }`}
+          onClick={() => setShowCustomModal(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border bg-surface px-4 py-2 text-xs font-semibold text-ink transition hover:bg-surface-muted"
         >
-          {busyProvider === "google_gmail" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : googleConnected ? (
-            <Unlink className="h-3.5 w-3.5" />
-          ) : (
-            <Mail className="h-3.5 w-3.5" />
-          )}
-          {googleConnected ? "Disconnect Google Suite" : "Connect Gmail, Calendar & Drive"}
+          <Plus className="h-3.5 w-3.5" /> Add custom connector
         </button>
       </div>
 
-      {notice && (
-        <div className="rounded-lg border border-accent/35 bg-accent/10 px-4 py-3 text-xs text-ink">
-          <p className="font-semibold">{notice}</p>
-          {showGoogleGuide && (
-            <div className="mt-2 space-y-1 text-ink-muted">
-              <p>1. Google Cloud Console → APIs &amp; Services → Enable <strong>Gmail API</strong>, <strong>Calendar API</strong> &amp; <strong>Drive API</strong>.</p>
-              <p>2. Create an OAuth 2.0 Web Client with redirect URI: <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink">https://&lt;your-backend&gt;/api/v1/integrations/google/callback</code></p>
-              <p>3. Add <code className="font-mono text-ink">GOOGLE_CLIENT_ID</code>, <code className="font-mono text-ink">GOOGLE_CLIENT_SECRET</code>, and <code className="font-mono text-ink">GOOGLE_REDIRECT_URI</code> to AWS ECS env vars — then click Connect again!</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Search + Category Pills */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-md border bg-surface px-3 py-2">
-          <Search className="h-4 w-4 text-ink-muted" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search connectors (Gmail, Slack, Razorpay, MCP…)"
-            className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-ink-muted"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((cat) => (
+      {/* Minimal Search + Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {FILTER_TABS.map((t) => (
             <button
-              key={cat}
+              key={t.id}
               type="button"
-              onClick={() => setCategory(cat)}
-              className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                category === cat
-                  ? "bg-accent text-white"
-                  : "border bg-surface text-ink-muted hover:text-ink"
+              onClick={() => setActiveTab(t.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                activeTab === t.id
+                  ? "bg-ink text-canvas"
+                  : "text-ink-muted hover:bg-surface-muted hover:text-ink"
               }`}
             >
-              {CATEGORY_LABELS[cat] || cat}
+              {t.label}
             </button>
           ))}
         </div>
+
+        <div className="flex w-full items-center gap-2 rounded-full border bg-surface px-3.5 py-1.5 sm:w-64">
+          <Search className="h-3.5 w-3.5 text-ink-muted" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search connectors…"
+            className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-ink-muted"
+          />
+        </div>
       </div>
 
-      {/* Connector Cards Grid */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {filtered.map((item) => {
+      {/* Sleek Claude/Cowork App Cards Grid */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        {visible.map((item) => {
+          const brand = getBrand(item);
+          const Icon = brand.icon;
+          const active = isConnected(item);
           const isGoogle = GOOGLE_PROVIDERS.has(item.provider);
-          const isLive = item.status === "live";
-          const isConnected = isGoogle && (isLive || Boolean(item.meta?.connected));
           return (
-            <div key={item.provider} className="flex flex-col justify-between rounded-lg border bg-surface p-4 space-y-3">
-              <div className="space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-canvas text-accent">
-                      {item.provider === "google_gmail" ? (
-                        <Mail className="h-4 w-4" />
-                      ) : isConnected || isLive ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                      ) : (
-                        <PlugZap className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold text-ink">{item.display_name}</p>
-                      <p className="text-[11px] uppercase tracking-wider text-ink-muted">
-                        {(CATEGORY_LABELS[groupKey(item)] || item.category).toUpperCase()} •{" "}
-                        {item.provider}
-                      </p>
-                    </div>
-                  </div>
-                  <StatusBadge status={item.status} />
-                </div>
+            <article
+              key={item.provider}
+              onClick={() => {
+                setSelected(item);
+                setNotice(null);
+              }}
+              className="group flex cursor-pointer flex-col justify-between rounded-2xl border bg-surface p-4 transition duration-150 hover:border-ink/25 hover:shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: brand.bg, color: brand.fg }}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
 
-                {item.last_error && (
-                  <p className="rounded-md border bg-canvas px-3 py-2 text-xs text-ink-muted">
-                    {item.last_error}
-                  </p>
+                {active ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <Check className="h-3 w-3" /> Connected
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleConnect(item);
+                    }}
+                    className="rounded-full border bg-canvas px-3 py-1 text-[11px] font-semibold text-ink transition hover:bg-ink hover:text-canvas"
+                  >
+                    {isGoogle ? "Connect" : "Setup"}
+                  </button>
                 )}
-
-                {typeof item.meta?.model === "string" && (
-                  <p className="text-xs text-ink-muted">
-                    Verified model ID:{" "}
-                    <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                      {item.meta.model}
-                    </span>
-                  </p>
-                )}
-
-                <div className="flex flex-wrap gap-1.5">
-                  {item.supported_actions.map((action) => (
-                    <span
-                      key={action}
-                      className="rounded border bg-canvas px-2 py-0.5 font-mono text-[10px] text-ink-muted"
-                    >
-                      {action}
-                    </span>
-                  ))}
-                </div>
               </div>
 
-              <div className="flex items-center justify-between border-t pt-2.5 text-[10px] text-ink-muted">
-                <span>Checked {formatRelativeTime(item.checked_at)}</span>
+              <div className="mt-3.5">
+                <h2 className="text-sm font-semibold text-ink">{brand.shortName}</h2>
+                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-muted">
+                  {brand.desc}
+                </p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Right Slide-Over Details & Connect Drawer */}
+      {selected && (() => {
+        const brand = getBrand(selected);
+        const Icon = brand.icon;
+        const active = isConnected(selected);
+        const isGoogle = GOOGLE_PROVIDERS.has(selected.provider);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]"
+            onClick={() => setSelected(null)}
+          >
+            <aside
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-full max-w-md flex-col border-l bg-surface shadow-2xl"
+            >
+              <div className="flex items-start justify-between border-b p-5">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-11 w-11 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: brand.bg, color: brand.fg }}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-bold text-ink">{brand.shortName}</h3>
+                    <p className="text-xs text-ink-muted">
+                      {active ? "Connected & ready" : "Not connected yet"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="rounded-full p-1.5 text-ink-muted hover:bg-surface-muted"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+                <p className="text-sm leading-relaxed text-ink-muted">{brand.desc}</p>
+
+                {notice && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-ink">
+                    {notice}
+                  </div>
+                )}
+
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    What NEXORA can do
+                  </p>
+                  <ul className="space-y-1.5">
+                    {selected.supported_actions.map((a) => (
+                      <li
+                        key={a}
+                        className="flex items-center gap-2 rounded-lg border bg-canvas px-3 py-2 text-ink"
+                      >
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        <span>{a.replaceAll("_", " ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {!active && (
+                  <div className="rounded-xl border bg-canvas p-3.5 space-y-1.5">
+                    <p className="font-semibold text-ink">Honest setup status</p>
+                    <p className="text-ink-muted">
+                      {selected.last_error || "Server credentials required before connecting."}
+                    </p>
+                    {isGoogle && (
+                      <p className="pt-1 text-[11px] text-ink-muted">
+                        One Google OAuth client connects <strong>Gmail + Calendar + Drive</strong>{" "}
+                        together. Redirect URI:{" "}
+                        <code className="break-all font-mono text-ink">
+                          /api/v1/integrations/google/callback
+                        </code>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {selected.scopes.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                      Permissions / Scopes
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selected.scopes.map((sc) => (
+                        <span
+                          key={sc}
+                          className="rounded-full bg-surface-muted px-2.5 py-0.5 text-[10px] text-ink-muted"
+                        >
+                          {sc.replace("https://www.googleapis.com/auth/", "")}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t p-4">
                 {isGoogle ? (
-                  isConnected ? (
+                  active ? (
                     <button
                       type="button"
-                      disabled={busyProvider !== null}
-                      onClick={() => void handleDisconnect(item.provider)}
-                      className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted"
+                      disabled={busy}
+                      onClick={() => void handleDisconnect(selected)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-muted"
                     >
-                      <Unlink className="h-3 w-3" /> Disconnect
+                      <Unlink className="h-3.5 w-3.5" /> Disconnect Google Workspace
                     </button>
                   ) : (
                     <button
                       type="button"
-                      disabled={busyProvider !== null}
-                      onClick={() => void handleConnectGoogle(item.provider)}
-                      className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90"
+                      disabled={busy}
+                      onClick={() => void handleConnect(selected)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-xs font-semibold text-canvas hover:opacity-90"
                     >
-                      <Link2 className="h-3 w-3" /> Connect
+                      {busy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Link2 className="h-3.5 w-3.5" />
+                      )}
+                      Connect with Google
                     </button>
                   )
-                ) : item.provider === "custom_mcp" ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-accent">
-                    <ExternalLink className="h-3 w-3" /> MCP / Webhook Ready
-                  </span>
-                ) : !isLive ? (
-                  <span className="text-[11px] font-medium text-ink-muted">Add env key</span>
-                ) : null}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    className="w-full rounded-full border px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+                  >
+                    {active ? "Active on Server" : "Close"}
+                  </button>
+                )}
               </div>
+            </aside>
+          </div>
+        );
+      })()}
+
+      {/* Custom MCP Modal */}
+      {showCustomModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={() => setShowCustomModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-2xl border bg-surface p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-ink">Add custom MCP connector</h3>
+              <button
+                type="button"
+                onClick={() => setShowCustomModal(false)}
+                className="rounded-full p-1 text-ink-muted hover:bg-surface-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-          );
-        })}
-      </div>
+            <p className="text-xs text-ink-muted">
+              Just like Claude &amp; Sarvam Cowork, plug in any remote MCP server URL. (Custom MCP
+              persistence &amp; OAuth verification is queued for the next backend release.)
+            </p>
+            <div className="space-y-2.5 text-xs">
+              <input
+                value={mcpName}
+                onChange={(e) => setMcpName(e.target.value)}
+                placeholder="Connector name (e.g. Company ERP)"
+                className="w-full rounded-xl border bg-canvas px-3 py-2 text-ink outline-none"
+              />
+              <input
+                value={mcpUrl}
+                onChange={(e) => setMcpUrl(e.target.value)}
+                placeholder="https://mcp.yourcompany.com/sse"
+                className="w-full rounded-xl border bg-canvas px-3 py-2 font-mono text-ink outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCustomModal(false)}
+                className="rounded-full border px-4 py-1.5 text-xs font-semibold text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomModal(false);
+                  setMcpName("");
+                  setMcpUrl("");
+                }}
+                className="rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-canvas"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
