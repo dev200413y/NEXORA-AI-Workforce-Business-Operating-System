@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { apiRequest, ApiError, formatRelativeTime } from "@/lib/api";
+import { sendGmailMessage } from "@/lib/google-workspace";
 import type { Approval, Paginated } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -19,6 +20,7 @@ export default function ApprovalsPage() {
   const [error, setError] = useState<string | null>(null);
   const [permError, setPermError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,6 +38,29 @@ export default function ApprovalsPage() {
   useEffect(() => {
     void load();
   }, [load, activeWorkspace?.workspace_id]);
+
+  const sendEmailApproval = async (item: Approval) => {
+    const p = item.payload_json || {};
+    const to = String(p.to_email || p.email_to || p.recipient || "").trim();
+    const subject = String(p.subject || p.email_subject || item.title).trim();
+    const body = String(p.body || p.email_body || item.summary).trim();
+    if (!to) {
+      setError("Add a recipient email address before sending via Gmail.");
+      return;
+    }
+    setBusyId(item.id);
+    setSentNotice(null);
+    setError(null);
+    try {
+      const res = await sendGmailMessage({ toEmail: to, subject, body, approvalId: item.id });
+      setSentNotice(`Sent real email via Gmail (${res.from_email || "your account"}) → ${res.to_email}!`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send email via Gmail.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const decide = async (id: string, action: "approve" | "reject") => {
     setBusyId(id);
@@ -77,6 +102,11 @@ export default function ApprovalsPage() {
       </div>
 
       {permError && <PermissionDeniedPanel message={permError} />}
+      {sentNotice && (
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+          {sentNotice}
+        </div>
+      )}
 
       {items.length === 0 ? (
         <EmptyPanel
@@ -104,7 +134,22 @@ export default function ApprovalsPage() {
                 </div>
 
                 {item.status === "awaiting_approval" && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(item.action_type.includes("email") || item.action_type === "gmail_draft") &&
+                      Boolean(
+                        item.payload_json?.to_email ||
+                          item.payload_json?.email_to ||
+                          item.payload_json?.recipient
+                      ) && (
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => void sendEmailApproval(item)}
+                          className="rounded-md bg-[#D94E2A] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                        >
+                          Approve &amp; Send Gmail
+                        </button>
+                      )}
                     <button
                       type="button"
                       disabled={busyId === item.id}

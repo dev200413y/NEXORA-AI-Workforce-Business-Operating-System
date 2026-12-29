@@ -20,6 +20,7 @@ import {
   Video,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { LiveActionButtons } from "@/components/live-action-buttons";
 import {
   STUDIO_LANGUAGES,
   useLiveAssistant,
@@ -302,6 +303,14 @@ export default function AskNexoraPage() {
                 <div className="inline-flex items-center gap-2 rounded-full border bg-canvas px-4 py-2 text-xs text-ink-muted">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D94E2A]" /> Working with
                   Sarvam AI…
+                </div>
+              )}
+              {lastArtifact?.actionDraft && (
+                <div className="max-w-[88%] sm:max-w-[78%]">
+                  <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                    Run Real Action — {lastArtifact.actionDraft.title}
+                  </p>
+                  <LiveActionButtons draft={lastArtifact.actionDraft} />
                 </div>
               )}
             </div>

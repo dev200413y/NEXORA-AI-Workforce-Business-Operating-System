@@ -16,6 +16,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
+import httpx
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -24,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.agents.tools import sanitize_untrusted_text
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.deps import TenantContext, get_tenant_context
 from app.core.errors import NexoraError
 from app.models.business import Product, SupportTicket
 from app.models.tasks import ActionTask
@@ -502,4 +504,139 @@ def get_public_storefront(
             else None
         ),
         "products": items,
+    }
+
+
+def _normalize_in_phone(raw: str) -> str:
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 10 and digits[0] in "6789":
+        return f"+91{digits}"
+    if len(digits) == 12 and digits.startswith("91"):
+        return f"+{digits}"
+    if raw.strip().startswith("+") and 10 <= len(digits) <= 15:
+        return f"+{digits}"
+    raise NexoraError(
+        "Enter a valid phone number (e.g. 9876543210 or +919876543210).",
+        status_code=400,
+        code="invalid_phone_number",
+    )
+
+
+class SamvaadOutboundCallIn(BaseModel):
+    phone_number: str = Field(min_length=10, max_length=24)
+    reminder_text: str = Field(min_length=2, max_length=320)
+    due_label: str = Field(default="Now", max_length=80)
+
+
+@router.get("/samvaad/status")
+def get_samvaad_status() -> dict[str, Any]:
+    """Non-secret configuration status for Sarvam Samvaad outbound phone calls."""
+    s = get_settings()
+    return {
+        "outbound_configured": s.samvaad_outbound_configured,
+        "phone_number": s.samvaad_phone_number,
+        "app_id": s.samvaad_app_id,
+        "app_version": s.samvaad_app_version,
+    }
+
+
+@router.post("/samvaad/call-me", status_code=201)
+def samvaad_outbound_call_me(
+    payload: SamvaadOutboundCallIn,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Trigger a real instant outbound call from the user's rented Sarvam Samvaad line."""
+    if ctx.workspace.is_demo:
+        raise NexoraError(
+            "Sign in with Google or your own account to trigger live phone calls.",
+            status_code=403,
+            code="auth_required_for_call",
+        )
+    s = get_settings()
+    if not s.samvaad_outbound_configured:
+        raise NexoraError(
+            "Add SAMVAAD_API_KEY in AWS ECS env vars (from Sarvam Voice Agents -> Settings -> "
+            f"API Key) to ring phones live from {s.samvaad_phone_number}.",
+            status_code=503,
+            code="samvaad_api_key_missing",
+        )
+    to_number = _normalize_in_phone(payload.phone_number)
+    clean_text = sanitize_untrusted_text(payload.reminder_text)
+    url = (
+        f"https://apps.sarvam.ai/api/outbounds/v1/orgs/{s.samvaad_org_id.strip()}"
+        f"/workspaces/{s.samvaad_workspace_id.strip()}/outbounds"
+    )
+    body = {
+        "app_config": {
+            "app_id": s.samvaad_app_id.strip(),
+            "app_version": s.samvaad_app_version,
+            "connection_config": {
+                "connection_id": s.samvaad_connection_id.strip(),
+                "agent_phone_number": s.samvaad_phone_number.strip(),
+            },
+        },
+        "user_config": {
+            "user_phone_number": to_number,
+        },
+        "webhook_config": {
+            "metadata": {
+                "workspace_slug": ctx.workspace.slug,
+                "reminder_text": clean_text[:200],
+                "due_label": payload.due_label,
+            }
+        },
+    }
+    try:
+        resp = httpx.post(
+            url,
+            headers={"X-API-Key": s.samvaad_api_key.strip(), "Content-Type": "application/json"},
+            json=body,
+            timeout=18.0,
+        )
+        if resp.status_code in (401, 403):
+            raise NexoraError(
+                "Sarvam rejected SAMVAAD_API_KEY — check Voice Agents -> Settings -> API Key.",
+                status_code=403,
+                code="samvaad_auth_failed",
+            )
+        if not resp.is_success:
+            raise NexoraError(
+                f"Sarvam outbound call failed (HTTP {resp.status_code}).",
+                status_code=502,
+                code="samvaad_call_failed",
+            )
+        data = resp.json() if resp.content else {}
+    except NexoraError:
+        raise
+    except Exception as exc:
+        raise NexoraError(f"Sarvam outbound error: {type(exc).__name__}", status_code=502) from exc
+
+    repo = WorkspaceRepository(db, ctx.workspace.id)
+    repo.record_ledger(
+        run_id=f"call-{uuid.uuid4().hex[:8]}",
+        agent_name="sarvam_samvaad",
+        action="call.outbound_reminder",
+        permission_tier=3,
+        status="verified",
+        input_summary=f"Call {to_number}: {clean_text}",
+        result_summary=f"Triggered live call from {s.samvaad_phone_number} to {to_number}.",
+        result_payload={"to_number": to_number, "from_number": s.samvaad_phone_number},
+        verification_ref=f"samvaad:{data.get('id') or data.get('call_id') or 'initiated'}",
+    )
+    repo.record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="samvaad.outbound_call_initiated",
+        entity_type="phone_call",
+        entity_id=str(data.get("id") or data.get("call_id") or to_number),
+        metadata={"to_number": to_number, "from_number": s.samvaad_phone_number},
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "from_number": s.samvaad_phone_number,
+        "to_number": to_number,
+        "reminder_text": clean_text,
+        "call_id": data.get("id") or data.get("call_id"),
+        "message": f"Calling {to_number} now from {s.samvaad_phone_number}!",
     }

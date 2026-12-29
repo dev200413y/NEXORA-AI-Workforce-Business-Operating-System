@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import uuid
 from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlencode
 
@@ -23,6 +26,7 @@ from app.models.business import Product
 from app.models.finance import Invoice
 from app.models.governance import AuditLog, Integration
 from app.models.vyapar import KhataEntry
+from app.repositories.workspace_repo import WorkspaceRepository
 from app.schemas.api import IntegrationHealthOut
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -348,6 +352,111 @@ def fetch_gmail_inbox(
             continue
 
     return {"count": len(messages), "messages": messages}
+
+
+class GmailSendIn(BaseModel):
+    to_email: str = Field(min_length=5, max_length=200)
+    subject: str = Field(min_length=1, max_length=240)
+    body: str = Field(min_length=1, max_length=8000)
+    approval_id: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/gmail/send")
+def send_gmail_message(
+    payload: GmailSendIn,
+    x_google_access_token: str | None = Header(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Send a real email via the user's connected Google account (requires human click)."""
+    if ctx.workspace.is_demo:
+        raise NexoraError(
+            "Sign in with your real Google account before sending emails.",
+            status_code=403,
+            code="auth_required_for_send",
+        )
+    to_addr = payload.to_email.strip()
+    if "@" not in to_addr or " " in to_addr:
+        raise NexoraError("Please provide a valid recipient email address.", status_code=400)
+    g_token = _require_google_token(x_google_access_token)
+
+    msg = EmailMessage()
+    msg["To"] = to_addr
+    msg["Subject"] = payload.subject.strip()
+    if ctx.user.email:
+        msg["From"] = ctx.user.email
+    msg.set_content(payload.body.strip())
+    raw_b64 = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+    try:
+        resp = httpx.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            headers={"Authorization": f"Bearer {g_token}"},
+            json={"raw": raw_b64},
+            timeout=18.0,
+        )
+        if resp.status_code == 401:
+            raise NexoraError(
+                "Google token expired — please reconnect Gmail on Connectors.",
+                status_code=401,
+                code="google_token_expired",
+            )
+        if resp.status_code == 403:
+            raise NexoraError(
+                "Gmail send permission missing — click Reconnect Google on Connectors "
+                "to grant 'gmail.send' access.",
+                status_code=403,
+                code="gmail_send_scope_missing",
+            )
+        resp.raise_for_status()
+        sent = resp.json()
+    except NexoraError:
+        raise
+    except Exception as exc:
+        raise NexoraError(f"Gmail send error: {type(exc).__name__}", status_code=502) from exc
+
+    repo = WorkspaceRepository(db, ctx.workspace.id)
+    if payload.approval_id:
+        approval = repo.get_approval(payload.approval_id)
+        if approval and approval.status == "awaiting_approval":
+            approval.status = "approved"
+            approval.reviewed_by_user_id = ctx.user.id
+            approval.reviewed_at = datetime.now(UTC)
+            approval.resolution_note = f"Sent live via connected Gmail to {to_addr}."
+
+    repo.record_ledger(
+        run_id=f"gmail-{uuid.uuid4().hex[:8]}",
+        agent_name="gmail_connector",
+        action="gmail.send_email",
+        permission_tier=3,
+        status="verified",
+        input_summary=f"To: {to_addr} | {payload.subject.strip()}",
+        result_summary=f"Sent real email via Gmail to {to_addr}.",
+        result_payload={
+            "message_id": sent.get("id"),
+            "thread_id": sent.get("threadId"),
+            "to_email": to_addr,
+            "subject": payload.subject.strip(),
+            "external_executed": True,
+        },
+        verification_ref=f"gmail:{sent.get('id') or 'sent'}",
+    )
+    repo.record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="integration.gmail_sent",
+        entity_type="gmail_message",
+        entity_id=str(sent.get("id") or "sent"),
+        metadata={"to_email": to_addr, "subject": payload.subject.strip()},
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "message_id": sent.get("id"),
+        "thread_id": sent.get("threadId"),
+        "to_email": to_addr,
+        "subject": payload.subject.strip(),
+        "from_email": ctx.user.email,
+    }
 
 
 class CalendarEventIn(BaseModel):

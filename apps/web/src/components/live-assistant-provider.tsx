@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { LiveActionButtons } from "@/components/live-action-buttons";
 import { StudioBillCard, type StudioBillData } from "@/components/studio-bill-card";
 import {
   StudioProductScanCard,
@@ -1627,19 +1628,33 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
 
                     {/* Live Action Draft Confirm */}
                     {lastArtifact.actionDraft && !lastArtifact.actionDraft.saved && (
-                      <button
-                        type="button"
-                        disabled={savingAction}
-                        onClick={() => void commitDraftAction()}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#141110]"
-                      >
-                        <Send className="h-3 w-3" /> Save: {lastArtifact.actionDraft.title}
-                      </button>
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          disabled={savingAction}
+                          onClick={() => void commitDraftAction()}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#141110]"
+                        >
+                          <Send className="h-3 w-3" /> Save: {lastArtifact.actionDraft.title}
+                        </button>
+                        <LiveActionButtons
+                          draft={lastArtifact.actionDraft}
+                          compact
+                          onStatus={(m) => speakReply(m, "en-IN")}
+                        />
+                      </div>
                     )}
                     {lastArtifact.actionDraft?.saved && (
-                      <p className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" /> Saved to workspace
-                      </p>
+                      <div className="space-y-1.5">
+                        <p className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" /> Saved to workspace
+                        </p>
+                        <LiveActionButtons
+                          draft={lastArtifact.actionDraft}
+                          compact
+                          onStatus={(m) => speakReply(m, "en-IN")}
+                        />
+                      </div>
                     )}
 
                     {/* Khata Saved Pill */}

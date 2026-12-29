@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { LiveActionButtons } from "@/components/live-action-buttons";
 import {
   STUDIO_LANGUAGES,
   useLiveAssistant,
@@ -449,6 +450,12 @@ export default function NexoraStudioPage() {
                   <pre className="max-h-64 overflow-auto p-3.5 font-mono text-[11px] leading-relaxed text-emerald-100">
                     {lastArtifact.codeBlock}
                   </pre>
+                </div>
+              )}
+
+              {lastArtifact.actionDraft && (
+                <div className="pt-1">
+                  <LiveActionButtons draft={lastArtifact.actionDraft} />
                 </div>
               )}
             </div>

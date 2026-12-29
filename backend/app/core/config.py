@@ -50,6 +50,13 @@ class Settings(BaseSettings):
 
     # Optional third-party integrations
     samvaad_webhook_secret: str = ""
+    samvaad_api_key: str = ""  # Sarvam Voice Agents API key (env/ECS only — never hardcode)
+    samvaad_org_id: str = "01a2a7af-f37b-74fe-8847-4404d893beff"
+    samvaad_workspace_id: str = "01a2a7af-f382-7fb4-a3f2-1db746783461"
+    samvaad_app_id: str = "Conversatio-6273743e-a0ef"
+    samvaad_app_version: int = 1
+    samvaad_connection_id: str = "3f39033f-e7-0998305d-4be0"
+    samvaad_phone_number: str = "+917965865417"
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/v1/integrations/google/callback"
@@ -92,6 +99,17 @@ class Settings(BaseSettings):
     @property
     def google_oauth_configured(self) -> bool:
         return bool(self.google_client_id.strip() and self.google_client_secret.strip())
+
+    @property
+    def samvaad_outbound_configured(self) -> bool:
+        return bool(
+            self.samvaad_api_key.strip()
+            and self.samvaad_org_id.strip()
+            and self.samvaad_workspace_id.strip()
+            and self.samvaad_app_id.strip()
+            and self.samvaad_connection_id.strip()
+            and self.samvaad_phone_number.strip()
+        )
 
     @property
     def telephony_configured(self) -> bool:

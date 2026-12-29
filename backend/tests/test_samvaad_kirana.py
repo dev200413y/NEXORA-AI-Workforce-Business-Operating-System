@@ -59,3 +59,58 @@ def test_samvaad_kirana_product_expiry_and_reorder_alerts(client: TestClient) ->
     assert s_body["shop_city"] == "Pune"
     assert s_body["expiring_count"] >= 2
     assert any(p["recommended_reorder_qty"] > 0 for p in s_body["products"])
+
+
+def test_samvaad_status_and_honest_outbound_and_gmail_gates(client: TestClient) -> None:
+    st = client.get("/api/v1/samvaad/status")
+    assert st.status_code == 200
+    assert st.json()["phone_number"] == "+917965865417"
+
+    retail_token = client.post("/api/v1/auth/demo", json={"account": "retail"}).json()[
+        "access_token"
+    ]
+    retail_headers = {"Authorization": f"Bearer {retail_token}"}
+
+    # Demo workspace is honestly blocked from placing real phone calls or sending Gmail.
+    call_demo = client.post(
+        "/api/v1/samvaad/call-me",
+        headers=retail_headers,
+        json={"phone_number": "9876543210", "reminder_text": "Payment reminder"},
+    )
+    assert call_demo.status_code == 403
+
+    gmail_demo = client.post(
+        "/api/v1/integrations/gmail/send",
+        headers=retail_headers,
+        json={"to_email": "buyer@example.com", "subject": "Invoice", "body": "Hi"},
+    )
+    assert gmail_demo.status_code == 403
+
+    # Registered real workspace hits honest 503 for missing SAMVAAD_API_KEY & 401 for missing token
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Real Tester",
+            "email": "realtester@example.com",
+            "password": "StrongPassword123!",
+            "workspace_name": "Real Test Shop",
+        },
+    )
+    assert reg.status_code == 201
+    real_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    call_no_key = client.post(
+        "/api/v1/samvaad/call-me",
+        headers=real_headers,
+        json={"phone_number": "9876543210", "reminder_text": "Pay supplier"},
+    )
+    assert call_no_key.status_code == 503
+    assert call_no_key.json()["error"]["code"] == "samvaad_api_key_missing"
+
+    gmail_no_tok = client.post(
+        "/api/v1/integrations/gmail/send",
+        headers=real_headers,
+        json={"to_email": "buyer@example.com", "subject": "Hi", "body": "Testing"},
+    )
+    assert gmail_no_tok.status_code == 401
+    assert gmail_no_tok.json()["error"]["code"] == "google_token_required"
