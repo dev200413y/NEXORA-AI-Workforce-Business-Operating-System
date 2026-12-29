@@ -1,7 +1,8 @@
 "use client";
 
-import { apiRequest } from "@/lib/api";
+import { apiRequest, ApiError, setStoredToken } from "@/lib/api";
 import { connectGoogleWorkspaceFirebase } from "@/lib/firebase";
+import type { AuthSession } from "@/lib/types";
 
 const GOOGLE_TOKEN_KEY = "nexora_google_token";
 
@@ -35,8 +36,23 @@ export async function ensureGoogleAccessToken(forceReconnect = false): Promise<s
       method: "POST",
       body: JSON.stringify({ email: grant.email, scopes: grant.scopes }),
     });
-  } catch {
-    // Still usable immediately with the fresh short-lived OAuth token
+  } catch (err) {
+    // Auto-heal stale session (e.g. after ECS SQLite restart) by exchanging verified Firebase ID token
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      try {
+        const session = await apiRequest<AuthSession>("/api/v1/auth/firebase", {
+          method: "POST",
+          body: JSON.stringify({ id_token: grant.idToken }),
+        });
+        setStoredToken(session.access_token);
+        await apiRequest("/api/v1/integrations/google/firebase-connect", {
+          method: "POST",
+          body: JSON.stringify({ email: grant.email, scopes: grant.scopes }),
+        });
+      } catch {
+        // Still usable immediately with the fresh short-lived OAuth token
+      }
+    }
   }
   return grant.accessToken;
 }

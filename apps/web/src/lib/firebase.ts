@@ -49,6 +49,7 @@ export async function connectGoogleWorkspaceFirebase(): Promise<{
   email: string | null;
   scopes: string[];
   accessToken: string;
+  idToken: string;
 }> {
   const app = getFirebaseApp();
   const auth = getAuth(app);
@@ -69,5 +70,6 @@ export async function connectGoogleWorkspaceFirebase(): Promise<{
   if (!oauthCred?.accessToken) {
     throw new Error("Google did not return an OAuth token — please approve the scopes.");
   }
-  return { email: cred.user.email, scopes, accessToken: oauthCred.accessToken };
+  const idToken = await cred.user.getIdToken(true);
+  return { email: cred.user.email, scopes, accessToken: oauthCred.accessToken, idToken };
 }

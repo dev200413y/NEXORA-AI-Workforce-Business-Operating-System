@@ -24,6 +24,7 @@ import {
   Workflow,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import { apiRequest, ApiError } from "@/lib/api";
 import { connectGoogleWorkspaceFirebase } from "@/lib/firebase";
 import type { IntegrationHealth } from "@/lib/types";
@@ -183,6 +184,7 @@ const FILTER_TABS = [
 ] as const;
 
 export default function IntegrationsPage() {
+  const { activeWorkspace, firebaseLogin } = useAuth();
   const [items, setItems] = useState<IntegrationHealth[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -256,10 +258,27 @@ export default function IntegrationsPage() {
       } catch {
         // Ignore storage errors
       }
-      await apiRequest("/api/v1/integrations/google/firebase-connect", {
-        method: "POST",
-        body: JSON.stringify({ email: grant.email, scopes: grant.scopes }),
-      });
+      // Always auto-heal / establish owner workspace using the verified Firebase ID token
+      // so stale sessions or container restarts never show "Workspace membership not found".
+      if (!activeWorkspace || activeWorkspace.is_demo) {
+        await firebaseLogin(grant.idToken);
+      }
+      try {
+        await apiRequest("/api/v1/integrations/google/firebase-connect", {
+          method: "POST",
+          body: JSON.stringify({ email: grant.email, scopes: grant.scopes }),
+        });
+      } catch (connectErr) {
+        if (connectErr instanceof ApiError && (connectErr.status === 401 || connectErr.status === 403)) {
+          await firebaseLogin(grant.idToken);
+          await apiRequest("/api/v1/integrations/google/firebase-connect", {
+            method: "POST",
+            body: JSON.stringify({ email: grant.email, scopes: grant.scopes }),
+          });
+        } else {
+          throw connectErr;
+        }
+      }
       await load();
       setNotice(`Connected Gmail, Calendar & Sheets for ${grant.email || "your Google account"}!`);
       setSelected(item);
