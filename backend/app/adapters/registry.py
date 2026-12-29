@@ -4,8 +4,16 @@ from __future__ import annotations
 
 from app.adapters.base import AdapterHealth, ConnectorAdapter
 from app.adapters.external import (
+    CustomMCPAdapter,
+    GitHubAdapter,
     GmailAdapter,
     GoogleCalendarAdapter,
+    GoogleDriveAdapter,
+    LinearAdapter,
+    NotionAdapter,
+    RazorpayAdapter,
+    ShopifyAdapter,
+    SlackAdapter,
     TelephonyAdapter,
     WhatsAppAdapter,
 )
@@ -36,8 +44,16 @@ def build_adapters(settings: Settings) -> list[ConnectorAdapter]:
         SarvamDocumentAIAdapter(settings),
         GmailAdapter(settings),
         GoogleCalendarAdapter(settings),
-        TelephonyAdapter(settings),
+        GoogleDriveAdapter(settings),
         WhatsAppAdapter(settings),
+        SlackAdapter(settings),
+        RazorpayAdapter(settings),
+        ShopifyAdapter(settings),
+        NotionAdapter(settings),
+        GitHubAdapter(settings),
+        LinearAdapter(settings),
+        CustomMCPAdapter(settings),
+        TelephonyAdapter(settings),
     ]
 
 

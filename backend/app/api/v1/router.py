@@ -19,6 +19,7 @@ from app.api.v1 import (
     overview,
     samvaad,
     studio,
+    toolkit,
     voice,
     vyapar,
 )
@@ -40,3 +41,4 @@ api_v1_router.include_router(cowork.router)
 api_v1_router.include_router(builder.router)
 api_v1_router.include_router(vyapar.router)
 api_v1_router.include_router(knowledge.router)
+api_v1_router.include_router(toolkit.router)

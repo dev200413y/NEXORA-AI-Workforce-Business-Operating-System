@@ -11,8 +11,10 @@ import {
   Plus,
   ReceiptIndianRupee,
   Sparkles,
+  Volume2,
 } from "lucide-react";
 import { StudioStoreArtifact } from "@/components/studio-store-artifact";
+import { VyaparCookbookPanel } from "@/components/vyapar-cookbook-panel";
 import { apiRequest, ApiError, formatInr, getStoredToken } from "@/lib/api";
 import type { Invoice, Paginated, StoreConfigData } from "@/lib/types";
 
@@ -57,7 +59,7 @@ interface KhataData {
 }
 
 export default function VyaparMiniAppPage() {
-  const [tab, setTab] = useState<"tax" | "khata" | "builder">("tax");
+  const [tab, setTab] = useState<"tax" | "khata" | "builder" | "toolkit">("tax");
   const [tax, setTax] = useState<TaxSummary | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [khata, setKhata] = useState<KhataData | null>(null);
@@ -234,6 +236,7 @@ export default function VyaparMiniAppPage() {
             ["tax", "GST & Tax Summary", ReceiptIndianRupee],
             ["khata", "Party Khata (Udhaar)", BookOpen],
             ["builder", "AI Store Builder (glm5.3)", Globe],
+            ["toolkit", "Soundbox · Charts · PPTX", Volume2],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
@@ -500,6 +503,8 @@ export default function VyaparMiniAppPage() {
           )}
         </div>
       )}
+
+      {!loading && tab === "toolkit" && <VyaparCookbookPanel />}
     </div>
   );
 }
