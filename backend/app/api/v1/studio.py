@@ -1364,9 +1364,11 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
     if not any(v in low for v in open_verbs):
         return None
 
-    # 2b. Gmail quick compose ("mail kr", "email kr rahul@x.com")
-    if any(k in low for k in ("mail", "email", "gmail", "मेल")) and not any(
-        k in low for k in ("draft task", "reminder", "follow up", "follow-up")
+    # 2b. Gmail tab launcher ONLY when user explicitly says "open gmail" / "gmail kholo".
+    # All "email draft / mail likho / mail bhejo" go to Sarvam-105b -> live Send via Gmail card!
+    if any(
+        p in low
+        for p in ("open gmail", "gmail khol", "open email", "open mail", "email khol", "mail khol")
     ):
         email_match = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", prompt)
         to_addr = email_match.group(0) if email_match else ""
@@ -1582,6 +1584,19 @@ def _answer_business_metrics(
             "payment diya",
             "rupaye",
             "₹",
+            "email",
+            "gmail",
+            "mail",
+            "draft",
+            "order id",
+            "complaint",
+            "मेल",
+            "ईमेल",
+            "ड्राफ्ट",
+            "कैलेंडर",
+            "calendar",
+            "meeting",
+            "remind",
         )
     ):
         return None
@@ -1987,7 +2002,7 @@ def _dispatch_studio_turn(
     )
     # Never hardcode a sample store name for free Explore Mode guests!
     display_brand = "NEXORA" if ctx.workspace.is_demo else ctx.workspace.name
-    return _plan_with_sarvam(
+    extracted, mode, model_id = _plan_with_sarvam(
         prompt,
         display_brand,
         language_code,
@@ -1997,6 +2012,28 @@ def _dispatch_studio_turn(
         history=history,
         kb_context=kb_context,
     )
+    low_p = prompt.lower()
+    if (
+        extracted.get("task_type") == "gmail_draft"
+        and not (extracted.get("email_to") or "").strip()
+        and ctx.user.email
+        and any(
+            k in low_p
+            for k in (
+                "meri email",
+                "my email",
+                "meri mail",
+                "mere email",
+                "mera email",
+                "mujhe bhej",
+                "to me",
+                "मेरी email",
+                "मुझे",
+            )
+        )
+    ):
+        extracted["email_to"] = ctx.user.email
+    return extracted, mode, model_id
 
 
 @router.post("/extract", response_model=StudioExtractResponse)

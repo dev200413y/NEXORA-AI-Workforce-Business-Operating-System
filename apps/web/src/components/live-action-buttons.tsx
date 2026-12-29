@@ -142,6 +142,20 @@ export function LiveActionButtons({ draft, compact = false, onStatus }: LiveActi
     <div className={surfaceCls}>
       {isGmail ? (
         <div className="space-y-1.5">
+          {(draft.email_subject || draft.email_body) && (
+            <div
+              className={`rounded-lg p-2 text-[11px] leading-snug ${
+                compact ? "bg-white/10 text-white" : "border bg-surface text-ink"
+              }`}
+            >
+              {draft.email_subject && (
+                <p className="font-bold">Subject: {draft.email_subject}</p>
+              )}
+              {draft.email_body && (
+                <p className="mt-1 whitespace-pre-wrap opacity-90">{draft.email_body}</p>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-1.5">
             <input
               type="email"

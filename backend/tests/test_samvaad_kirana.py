@@ -143,3 +143,19 @@ def test_voice_phone_call_intent_extracts_number_and_blocks_demo(client: TestCli
     assert body["is_action"] is True
     assert body["contact_hint"] == "8864993050"
     assert "+917965865417" in body["spoken_confirmation"]
+
+
+def test_email_draft_is_not_hijacked_by_gmail_tab_launcher(client: TestClient) -> None:
+    demo_tok = client.post("/api/v1/auth/demo", json={"account": "retail"}).json()["access_token"]
+    res = client.post(
+        "/api/v1/studio/extract",
+        headers={"Authorization": f"Bearer {demo_tok}"},
+        json={
+            "prompt": "1 email draft करो Order ID 12345 delivered mark ho gaya but mila nahi",
+            "language_code": "hi-IN",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["intent"] != "open_app"
+    assert body["task_type"] == "gmail_draft"
