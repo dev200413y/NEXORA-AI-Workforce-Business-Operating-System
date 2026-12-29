@@ -29,6 +29,8 @@ import { useAuth } from "@/components/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { StatusBadge } from "@/components/status-badge";
 import { LoadingPanel } from "@/components/state-panels";
+import { signInWithGoogleFirebase } from "@/lib/firebase";
+import { ApiError } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
@@ -52,9 +54,12 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loading, user, activeWorkspace, memberships, switchWorkspace, logout } = useAuth();
+  const { loading, user, activeWorkspace, memberships, switchWorkspace, firebaseLogin, logout } =
+    useAuth();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [gateBusy, setGateBusy] = React.useState(false);
+  const [gateError, setGateError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -72,6 +77,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!user || !activeWorkspace) {
     return null;
+  }
+
+  // Strict real-account gate for Admin Portal & Connectors (Demo guests stay on /studio & /store)
+  if (activeWorkspace.is_demo) {
+    const handleGoogleGate = async () => {
+      setGateBusy(true);
+      setGateError(null);
+      try {
+        const idToken = await signInWithGoogleFirebase();
+        await firebaseLogin(idToken);
+      } catch (err) {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "Google sign-in failed.";
+        if (!msg.includes("popup-closed-by-user")) setGateError(msg);
+      } finally {
+        setGateBusy(false);
+      }
+    };
+
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
+        <div className="w-full max-w-md space-y-5 rounded-2xl border bg-surface p-7 text-center shadow-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-bold tracking-tight text-ink">
+              Sign in for Admin &amp; Connectors
+            </h1>
+            <p className="text-xs leading-relaxed text-ink-muted">
+              Admin Access, Inventory, Billing, Tasks &amp; Google Connectors require your own
+              verified account so your data stays private and isolated.
+            </p>
+          </div>
+          {gateError && (
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-500">
+              {gateError}
+            </p>
+          )}
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={gateBusy}
+              onClick={() => void handleGoogleGate()}
+              className="flex w-full items-center justify-center gap-2.5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition hover:opacity-90 disabled:opacity-60"
+            >
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-extrabold text-[#C7441B]">
+                G
+              </span>
+              {gateBusy ? "Signing in..." : "Continue with Google"}
+            </button>
+            <Link
+              href="/login"
+              className="inline-flex w-full items-center justify-center rounded-full border px-5 py-2.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+            >
+              Sign in with Email / Password
+            </Link>
+            <Link
+              href="/studio"
+              className="inline-flex w-full items-center justify-center rounded-full px-5 py-2 text-xs font-medium text-ink-muted hover:text-ink"
+            >
+              ← Back to Voice Studio
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const handleLogout = async () => {

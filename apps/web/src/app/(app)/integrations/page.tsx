@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api";
+import { connectGoogleWorkspaceFirebase } from "@/lib/firebase";
 import type { IntegrationHealth } from "@/lib/types";
 import { ErrorPanel, LoadingPanel } from "@/components/state-panels";
 
@@ -194,6 +195,30 @@ export default function IntegrationsPage() {
   const [mcpName, setMcpName] = useState("");
   const [mcpUrl, setMcpUrl] = useState("");
 
+  // Live Google Workspace action states (short-lived OAuth token kept in sessionStorage only)
+  const [gToken, setGToken] = useState<string>("");
+  const [gmailMsgs, setGmailMsgs] = useState<
+    Array<{ id: string; from: string; subject: string; date: string; snippet: string }>
+  >([]);
+  const [calTitle, setCalTitle] = useState("Payment reminder — Supplier");
+  const [calStart, setCalStart] = useState(() => {
+    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    d.setMinutes(0, 0, 0);
+    return d.toISOString().slice(0, 16);
+  });
+  const [calLink, setCalLink] = useState<string | null>(null);
+  const [sheetUrl, setSheetUrl] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem("nexora_google_token") || "";
+      if (saved) setGToken(saved);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -223,17 +248,32 @@ export default function IntegrationsPage() {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await apiRequest<{ auth_url: string }>("/api/v1/integrations/google/start");
-      if (res.auth_url) {
-        window.location.href = res.auth_url;
+      // Pop up real Google OAuth consent (Gmail, Calendar & Drive/Sheets scopes) via Firebase!
+      const grant = await connectGoogleWorkspaceFirebase();
+      setGToken(grant.accessToken);
+      try {
+        window.sessionStorage.setItem("nexora_google_token", grant.accessToken);
+      } catch {
+        // Ignore storage errors
       }
+      await apiRequest("/api/v1/integrations/google/firebase-connect", {
+        method: "POST",
+        body: JSON.stringify({ email: grant.email, scopes: grant.scopes }),
+      });
+      await load();
+      setNotice(`Connected Gmail, Calendar & Sheets for ${grant.email || "your Google account"}!`);
+      setSelected(item);
     } catch (err) {
       setSelected(item);
-      setNotice(
+      const msg =
         err instanceof ApiError
           ? err.message
-          : "Google OAuth keys are not configured on this server yet."
-      );
+          : err instanceof Error
+            ? err.message
+            : "Could not connect Google Workspace.";
+      if (!msg.includes("popup-closed-by-user")) {
+        setNotice(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -246,12 +286,89 @@ export default function IntegrationsPage() {
       await apiRequest(`/api/v1/integrations/${encodeURIComponent(item.provider)}/disconnect`, {
         method: "POST",
       });
+      if (GOOGLE_PROVIDERS.has(item.provider)) {
+        setGToken("");
+        setGmailMsgs([]);
+        setCalLink(null);
+        setSheetUrl(null);
+        try {
+          window.sessionStorage.removeItem("nexora_google_token");
+        } catch {
+          // Ignore storage errors
+        }
+      }
       await load();
       setSelected(null);
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : "Could not disconnect.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runGmailInbox = async () => {
+    setActionBusy(true);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{
+        messages: Array<{ id: string; from: string; subject: string; date: string; snippet: string }>;
+      }>("/api/v1/integrations/gmail/inbox?max_results=5", {
+        headers: { "X-Google-Access-Token": gToken },
+      });
+      setGmailMsgs(res.messages);
+      if (res.messages.length === 0) setNotice("Inbox fetched — no recent messages found.");
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : "Could not load Gmail inbox.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const runCalendarEvent = async () => {
+    setActionBusy(true);
+    setNotice(null);
+    setCalLink(null);
+    try {
+      const res = await apiRequest<{ html_link: string; summary: string }>(
+        "/api/v1/integrations/calendar/event",
+        {
+          method: "POST",
+          headers: { "X-Google-Access-Token": gToken },
+          body: JSON.stringify({
+            summary: calTitle.trim() || "NEXORA Reminder",
+            start_iso: new Date(calStart).toISOString(),
+          }),
+        }
+      );
+      setCalLink(res.html_link);
+      setNotice(`Created real Google Calendar event: "${res.summary}"`);
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : "Could not create Calendar event.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const runSheetsExport = async () => {
+    setActionBusy(true);
+    setNotice(null);
+    setSheetUrl(null);
+    try {
+      const res = await apiRequest<{
+        spreadsheet_url: string;
+        counts: { invoices: number; products: number; khata: number };
+      }>("/api/v1/integrations/sheets/export", {
+        method: "POST",
+        headers: { "X-Google-Access-Token": gToken },
+      });
+      setSheetUrl(res.spreadsheet_url);
+      setNotice(
+        `Exported live Google Sheet (${res.counts.invoices} bills, ${res.counts.products} products, ${res.counts.khata} khata)!`
+      );
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : "Could not export Google Sheet.");
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -455,6 +572,105 @@ export default function IntegrationsPage() {
                     ))}
                   </ul>
                 </div>
+
+                {/* Real Live Google Workspace Actions */}
+                {active && isGoogle && (
+                  <div className="space-y-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-ink">Run live action</p>
+                      {!gToken && (
+                        <button
+                          type="button"
+                          onClick={() => void handleConnect(selected)}
+                          className="text-[11px] font-semibold text-accent hover:underline"
+                        >
+                          Refresh token
+                        </button>
+                      )}
+                    </div>
+
+                    {selected.provider === "google_gmail" && (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          disabled={actionBusy || !gToken}
+                          onClick={() => void runGmailInbox()}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[11px] font-semibold text-canvas disabled:opacity-50"
+                        >
+                          {actionBusy && <Loader2 className="h-3 w-3 animate-spin" />}
+                          Load Real Gmail Inbox (5 latest)
+                        </button>
+                        {gmailMsgs.map((m) => (
+                          <div key={m.id} className="rounded-lg border bg-surface p-2 text-[11px]">
+                            <p className="truncate font-semibold text-ink">{m.subject}</p>
+                            <p className="truncate text-[10px] text-ink-muted">{m.from}</p>
+                            <p className="mt-0.5 line-clamp-2 text-[10px] text-ink-muted">{m.snippet}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {selected.provider === "google_calendar" && (
+                      <div className="space-y-2">
+                        <input
+                          value={calTitle}
+                          onChange={(e) => setCalTitle(e.target.value)}
+                          placeholder="Reminder title"
+                          className="w-full rounded-lg border bg-surface px-2.5 py-1.5 text-ink"
+                        />
+                        <input
+                          type="datetime-local"
+                          value={calStart}
+                          onChange={(e) => setCalStart(e.target.value)}
+                          className="w-full rounded-lg border bg-surface px-2.5 py-1.5 text-ink"
+                        />
+                        <button
+                          type="button"
+                          disabled={actionBusy || !gToken}
+                          onClick={() => void runCalendarEvent()}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[11px] font-semibold text-canvas disabled:opacity-50"
+                        >
+                          {actionBusy && <Loader2 className="h-3 w-3 animate-spin" />}
+                          Create Real Calendar Reminder
+                        </button>
+                        {calLink && (
+                          <a
+                            href={calLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+                          >
+                            Open in Google Calendar ↗
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {selected.provider === "google_drive" && (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          disabled={actionBusy || !gToken}
+                          onClick={() => void runSheetsExport()}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[11px] font-semibold text-canvas disabled:opacity-50"
+                        >
+                          {actionBusy && <Loader2 className="h-3 w-3 animate-spin" />}
+                          Export Invoices, Stock &amp; Khata to Google Sheet
+                        </button>
+                        {sheetUrl && (
+                          <a
+                            href={sheetUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+                          >
+                            Open Live Google Sheet ↗
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {!active && (
                   <div className="rounded-xl border bg-canvas p-3.5 space-y-1.5">

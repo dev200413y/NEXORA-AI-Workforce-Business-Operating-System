@@ -40,3 +40,33 @@ export async function signInWithGoogleFirebase(): Promise<string> {
   const cred = await signInWithPopup(auth, provider);
   return cred.user.getIdToken(true);
 }
+
+/**
+ * Requests live Google Workspace scopes (Gmail, Calendar, Drive/Sheets) directly through
+ * Google's OAuth consent popup via Firebase — zero server GOOGLE_CLIENT_SECRET needed!
+ */
+export async function connectGoogleWorkspaceFirebase(): Promise<{
+  email: string | null;
+  scopes: string[];
+  accessToken: string;
+}> {
+  const app = getFirebaseApp();
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  const scopes = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.compose",
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/spreadsheets",
+  ];
+  scopes.forEach((sc) => provider.addScope(sc));
+  provider.setCustomParameters({ prompt: "consent" });
+  const cred = await signInWithPopup(auth, provider);
+  const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+  if (!oauthCred?.accessToken) {
+    throw new Error("Google did not return an OAuth token — please approve the scopes.");
+  }
+  return { email: cred.user.email, scopes, accessToken: oauthCred.accessToken };
+}

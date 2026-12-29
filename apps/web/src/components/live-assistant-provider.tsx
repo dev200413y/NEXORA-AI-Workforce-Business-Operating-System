@@ -604,6 +604,12 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         if (data.open_action.target === "internal") {
           if (!data.open_action.url.startsWith("#")) {
             router.push(data.open_action.url);
+            if (data.open_action.url === "/inventory") {
+              window.setTimeout(
+                () => window.dispatchEvent(new Event("nexora:inventory-updated")),
+                350
+              );
+            }
           }
         } else {
           // Immediately open Gmail compose / X / LeetCode / WhatsApp in a new tab (honest: user sends)
@@ -885,23 +891,19 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   const startCall = useCallback(
     async (mode: LiveMode = "voice") => {
       unlockAudio();
+      // Open OS-level Always-On-Top PiP synchronously inside the click gesture
+      // (before ANY await!) so Chrome/Edge never blocks it on Voice, Camera, or Screen!
+      void openPipRef.current(true);
       setError(null);
       if (!(await ensureAuth())) return;
       setLiveActive(true);
       liveActiveRef.current = true;
       setOverlayVisible(true);
-      setOverlaySize(mode === "voice" ? "pip" : "pip");
+      setOverlaySize("pip");
       setMuted(false);
       mutedRef.current = false;
       if (mode !== "voice") {
-        // Trigger OS-level Always-on-Top PiP right inside the user click gesture (Zoom/WhatsApp style!)
-        if (mode === "screen") void openPipRef.current(true);
-        const ok = await attachVisualMode(mode);
-        if (!ok && mode === "screen" && pipWinRef.current && !pipWinRef.current.closed) {
-          pipWinRef.current.close();
-          pipWinRef.current = null;
-          setPipOpen(false);
-        }
+        await attachVisualMode(mode);
       }
       await startListening();
     },
@@ -916,14 +918,12 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         await startCall(mode);
         return;
       }
-      if (mode === "screen") void openPipRef.current(true);
+      // Keep Always-On-Top PiP open across Voice, Camera & Screen modes!
+      if (!pipWinRef.current || pipWinRef.current.closed) {
+        void openPipRef.current(true);
+      }
       const ok = await attachVisualMode(mode);
       if (ok && overlaySize === "pill") setOverlaySize("pip");
-      if (!ok && mode === "screen" && pipWinRef.current && !pipWinRef.current.closed) {
-        pipWinRef.current.close();
-        pipWinRef.current = null;
-        setPipOpen(false);
-      }
     },
     [attachVisualMode, overlaySize, startCall]
   );

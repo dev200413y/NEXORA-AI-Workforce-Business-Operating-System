@@ -1653,6 +1653,133 @@ def _answer_business_metrics(
     )
 
 
+def _is_add_product_prompt(text: str) -> bool:
+    low = text.lower()
+    has_item = any(
+        k in low
+        for k in ("product", "item", "sku", "stock", "inventory", "saman", "saaman", "प्रोडक्ट")
+    )
+    has_add = any(
+        k in low
+        for k in (
+            "add", "daal", "dal ", "jod", "save", "insert", "rakh", "naya", "new ", "डाल", "ऐड"
+        )
+    )
+    # Do not hijack camera-scan requests ("camera khol photo le aur inventory mein daal de").
+    is_camera_req = any(k in low for k in ("camera", "photo", "snap", "scan", "कैमरा", "फोटो"))
+    return has_item and has_add and not is_camera_req
+
+
+def _create_product_from_voice(
+    prompt: str, language_code: str, ctx: TenantContext, db: Session
+) -> tuple[dict[str, Any], str, str] | None:
+    """Actually insert a real Product row into DB when user adds an item by voice."""
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        return None
+    sys_msg = (
+        "Extract ONE inventory product from the user's message. Return ONLY valid JSON:\n"
+        "{name (string), category (string, default 'General'), "
+        "mrp_inr (number or null), selling_price_inr (number or null), "
+        "stock_qty (int, default 10), unit (string, default 'pcs'), "
+        "mfg_date (string or null — NEVER invent), expiry_date (string or null — NEVER invent), "
+        "batch_no (string or null)}.\n"
+        "If no concrete product name is present, return {\"name\": \"\"}."
+    )
+    try:
+        raw = SarvamLLMAdapter(settings).chat_completions(
+            model="sarvam-105b-conversations",
+            messages=[
+                {"role": "system", "content": sys_msg},
+                {"role": "user", "content": sanitize_untrusted_text(prompt)},
+            ],
+            temperature=0.1,
+            timeout_seconds=18.0,
+        )
+        content = str(((raw.get("choices") or [{}])[0].get("message") or {}).get("content", ""))
+        parsed = _extract_json(content) or {}
+    except NexoraError:
+        return None
+
+    name = sanitize_untrusted_text(str(parsed.get("name") or "")).strip()[:160]
+    if len(name) < 2:
+        return None
+    price_raw = parsed.get("selling_price_inr")
+    if price_raw in (None, ""):
+        price_raw = parsed.get("mrp_inr")
+    try:
+        price_val = max(0.0, float(price_raw or 0))
+    except (TypeError, ValueError):
+        price_val = 0.0
+    try:
+        qty_val = max(0, int(parsed.get("stock_qty") or 10))
+    except (TypeError, ValueError):
+        qty_val = 10
+
+    prefix = re.sub(r"[^A-Z0-9]+", "", name.upper())[:6] or "ITEM"
+    sku = f"VOX-{prefix}-{uuid.uuid4().hex[:4].upper()}"
+    product = Product(
+        workspace_id=ctx.workspace.id,
+        sku=sku,
+        name=name,
+        category=sanitize_untrusted_text(str(parsed.get("category") or "General"))[:60],
+        unit_price_inr=price_val,
+        stock_qty=qty_val,
+        reorder_level=5,
+        unit=sanitize_untrusted_text(str(parsed.get("unit") or "pcs"))[:24],
+        supplier_name="Voice Entry (NEXORA Studio)",
+        mfg_date=str(parsed["mfg_date"])[:32] if parsed.get("mfg_date") else None,
+        expiry_date=str(parsed["expiry_date"])[:32] if parsed.get("expiry_date") else None,
+        batch_no=str(parsed["batch_no"])[:40] if parsed.get("batch_no") else None,
+        is_demo=ctx.workspace.is_demo,
+    )
+    db.add(product)
+    db.flush()
+    WorkspaceRepository(db, ctx.workspace.id).record_audit(
+        actor_user_id=ctx.user.id,
+        event_type="inventory.voice_added",
+        entity_type="product",
+        entity_id=product.id,
+        metadata={"sku": sku, "name": name, "price_inr": price_val, "qty": qty_val},
+    )
+    db.commit()
+
+    is_hi = language_code == "hi-IN" or any(
+        k in prompt.lower() for k in ("kar do", "daal", "naya", "add", "रख")
+    )
+    return (
+        {
+            "is_action": False,
+            "is_update": False,
+            "should_prompt_login": False,
+            "needs_photo": False,
+            "intent": "open_app",
+            "source_label": "Inventory Saved",
+            "open_action": {
+                "app_name": "Inventory",
+                "label": "Open Inventory",
+                "url": "/inventory",
+                "target": "internal",
+                "prefilled_text": None,
+                "note": f"Saved real SKU {sku} (₹{price_val:,.0f}, qty {qty_val}).",
+            },
+            "title": "",
+            "task_type": "task",
+            "due_label": "Today",
+            "priority": "medium",
+            "spoken_confirmation": (
+                f"Done! '{name}' (₹{price_val:,.0f}, {qty_val} {product.unit}) "
+                f"seedha Inventory mein SKU {sku} se save ho gaya!"
+                if is_hi
+                else f"Saved '{name}' (₹{price_val:,.0f}, qty {qty_val}) directly to "
+                f"Inventory as SKU {sku}!"
+            ),
+        },
+        "live_db",
+        "sarvam-105b-conversations",
+    )
+
+
 def _dispatch_studio_turn(
     *,
     prompt: str,
@@ -1722,6 +1849,11 @@ def _dispatch_studio_turn(
         khata_res = _extract_khata_with_sarvam(prompt, language_code, ctx, db)
         if khata_res is not None:
             return khata_res
+
+    if _is_add_product_prompt(prompt):
+        prod_res = _create_product_from_voice(prompt, language_code, ctx, db)
+        if prod_res is not None:
+            return prod_res
 
     kb_hits = retrieve_knowledge(db, workspace_id=ctx.workspace.id, query=prompt, limit=3)
     kb_context = "\n".join(
