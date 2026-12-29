@@ -4,15 +4,20 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  Camera,
+  BookOpenText,
   Check,
   Clock,
+  CloudSun,
+  Copy,
   FileUp,
+  Globe2,
   ImagePlus,
   ListChecks,
   Mic,
   MonitorUp,
   Package,
+  Receipt,
+  Sparkles,
   Store,
   Video,
   Volume2,
@@ -31,24 +36,36 @@ import type { ActionTask, Paginated } from "@/lib/types";
 
 const QUICK_COMMANDS = [
   {
-    label: "Build Live Storefront",
+    label: "Build Live Store",
+    tag: "glm5.3-flash",
     prompt: "Meri organic kirana store ki website bana do — sage green theme, 30 min delivery",
-    hint: "Auto-opens /store while voice call stays alive",
+    hint: "Auto-opens themed storefront while voice stays live",
+    icon: Store,
+    tint: "bg-[#E7F5EE] text-[#1F6A47]",
   },
   {
-    label: "Show Inventory Live",
+    label: "Live Inventory",
+    tag: "Overlay + DB",
     prompt: "Inventory dikhao",
-    hint: "Opens Inventory under the transparent overlay",
+    hint: "Opens Inventory right beneath the glass overlay",
+    icon: Package,
+    tint: "bg-[#FFF1EB] text-[#C2411F]",
   },
   {
-    label: "Create Bill by Voice",
+    label: "Voice GST Bill",
+    tag: "Live Merge",
     prompt: "Ramesh ko 5 biscuit 10 rupaye aur 2 tel 140 rupaye ka bill bana do",
-    hint: "Opens editable GST bill right in the overlay",
+    hint: "Builds editable GST bill line-by-line as you talk",
+    icon: Receipt,
+    tint: "bg-[#E6F4FA] text-[#0E7C90]",
   },
   {
-    label: "Live Weather Check",
+    label: "Live Web Lookup",
+    tag: "Real-Time",
     prompt: "Delhi mein abhi weather kitna hai?",
-    hint: "Real-time web lookup spoken back aloud",
+    hint: "Fetches live web data & answers aloud",
+    icon: CloudSun,
+    tint: "bg-[#FEF3DF] text-[#9A5B13]",
   },
 ];
 
@@ -82,6 +99,7 @@ export default function NexoraStudioPage() {
   const [tasks, setTasks] = useState<ActionTask[]>([]);
   const [tasksDrawerOpen, setTasksDrawerOpen] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const imgInputRef = useRef<HTMLInputElement | null>(null);
   const docInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -118,14 +136,40 @@ export default function NexoraStudioPage() {
     }
   };
 
+  const handleCopyCode = async () => {
+    if (!lastArtifact?.codeBlock) return;
+    try {
+      await navigator.clipboard.writeText(lastArtifact.codeBlock);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1600);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
   const shopHref = `/store/${activeWorkspace?.workspace_slug || "kaveri-retail-demo"}`;
 
   return (
     <div
-      className="flex min-h-[100dvh] flex-col bg-[#FBF7F4] text-[#1D1614]"
+      className="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#FAF5F0] text-[#1D1614]"
       style={{ fontFamily: "var(--font-pt-sans), var(--font-devanagari), sans-serif" }}
     >
-      {/* Hidden File Pickers (Zero text chat input!) */}
+      {/* Ambient spatial background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          backgroundImage: [
+            "radial-gradient(circle at 50% 18%, rgba(217,78,42,0.13) 0%, transparent 44%)",
+            "radial-gradient(circle at 86% 24%, rgba(14,124,144,0.10) 0%, transparent 38%)",
+            "radial-gradient(circle at 14% 78%, rgba(45,106,79,0.09) 0%, transparent 40%)",
+            "radial-gradient(rgba(90,65,55,0.07) 1px, transparent 1px)",
+          ].join(", "),
+          backgroundSize: "auto, auto, auto, 26px 26px",
+        }}
+      />
+
+      {/* Hidden File Pickers (Pure voice & media — zero text chat input) */}
       <input
         ref={imgInputRef}
         type="file"
@@ -149,97 +193,110 @@ export default function NexoraStudioPage() {
         }}
       />
 
-      {/* Minimal Header */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-[#E9DCD5] bg-[#FBF7F4]/92 px-3 backdrop-blur-md sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="h-8 w-8 overflow-hidden rounded-xl border border-[#E9DCD5] bg-[#FBF7F4] shadow-xs">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/nexora-hero-bot.jpg"
-                alt="NEXORA"
-                className="h-full w-full object-cover"
-              />
-            </span>
-            <span
-              className="text-lg font-extrabold tracking-tight text-[#141110]"
-              style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
-            >
-              NEXORA
-            </span>
-          </Link>
-          <select
-            aria-label="Language"
-            value={selectedLang.label}
-            onChange={(e) => {
-              const found = STUDIO_LANGUAGES.find((l) => l.label === e.target.value);
-              if (found) setSelectedLang(found);
-            }}
-            className="rounded-full border border-[#DEC0B8] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#57423C] outline-none"
-          >
-            {STUDIO_LANGUAGES.map((l) => (
-              <option key={l.label} value={l.label}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* Floating Glass Header */}
+      <header className="sticky top-0 z-20 px-3 pt-3 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-2xl border border-[#E7D8CF]/90 bg-white/75 px-3 shadow-[0_8px_30px_-18px_rgba(20,17,16,0.22)] backdrop-blur-xl sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link href="/" className="flex items-center gap-2">
+              <span className="h-8 w-8 overflow-hidden rounded-xl border border-[#E9DCD5] bg-[#FBF7F4] shadow-2xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/nexora-hero-bot.jpg"
+                  alt="NEXORA"
+                  className="h-full w-full object-cover"
+                />
+              </span>
+              <span
+                className="text-base font-extrabold tracking-tight text-[#141110] sm:text-lg"
+                style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+              >
+                NEXORA
+              </span>
+            </Link>
 
-        <div className="flex items-center gap-1.5 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setSpeakBack((v) => !v)}
-            title={speakBack ? "Voice reply on" : "Voice reply muted"}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DEC0B8] bg-white text-[#57423C] hover:bg-[#FFF1ED]"
-          >
-            {speakBack ? (
-              <Volume2 className="h-3.5 w-3.5 text-[#0E7C90]" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTasksDrawerOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-white px-3 py-1.5 text-[11px] text-[#241916] hover:bg-[#FFF1ED]"
-          >
-            <ListChecks className="h-3.5 w-3.5 text-[#D94E2A]" />
-            Tasks ({tasks.length})
-          </button>
-          <Link
-            href="/vyapar"
-            className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1.5 text-[11px] text-[#0E7C90] hover:bg-[#E1F3FF] sm:inline-flex"
-          >
-            Admin Access <ArrowUpRight className="h-3 w-3" />
-          </Link>
-          {activeWorkspace?.is_demo && (
+            <label className="inline-flex items-center gap-1 rounded-full border border-[#E3CFC4] bg-[#FFFBF8] px-2.5 py-1 text-[11px] font-bold text-[#4C3A34]">
+              <Globe2 className="h-3 w-3 text-[#D94E2A]" />
+              <select
+                aria-label="Language"
+                value={selectedLang.label}
+                onChange={(e) => {
+                  const found = STUDIO_LANGUAGES.find((l) => l.label === e.target.value);
+                  if (found) setSelectedLang(found);
+                }}
+                className="bg-transparent outline-none"
+              >
+                {STUDIO_LANGUAGES.map((l) => (
+                  <option key={l.label} value={l.label}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <span className="hidden items-center gap-1 rounded-full bg-[#E7F5EE] px-2.5 py-0.5 text-[10px] font-bold text-[#1F6A47] lg:inline-flex">
+              <Sparkles className="h-2.5 w-2.5" /> 11/11 Sarvam AI
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] font-bold">
             <button
               type="button"
-              onClick={() => setShowLoginModal(true)}
-              className="hidden rounded-full border border-[#D94E2A]/30 bg-[#FFF1ED] px-2.5 py-1 text-[10px] font-bold text-[#973311] hover:bg-[#FFE4DD] md:inline-flex"
+              onClick={() => setSpeakBack((v) => !v)}
+              title={speakBack ? "Voice reply on" : "Voice reply muted"}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E3CFC4] bg-white text-[#57423C] transition hover:bg-[#FFF1ED]"
             >
-              Sign in
+              {speakBack ? (
+                <Volume2 className="h-3.5 w-3.5 text-[#0E7C90]" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
             </button>
-          )}
-          <Link
-            href={shopHref}
-            className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-[#FFF1ED] px-3 py-1.5 text-[11px] text-[#973311] sm:inline-flex"
-          >
-            Shop <ArrowUpRight className="h-3 w-3" />
-          </Link>
-          <Link
-            href="/overview"
-            className="hidden items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1.5 text-[11px] text-[#241916] hover:bg-[#FFF1ED] md:inline-flex"
-          >
-            Workspace <ArrowUpRight className="h-3 w-3" />
-          </Link>
+            <button
+              type="button"
+              onClick={() => setTasksDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E3CFC4] bg-white px-3 py-1.5 text-[#241916] transition hover:bg-[#FFF1ED]"
+            >
+              <ListChecks className="h-3.5 w-3.5 text-[#D94E2A]" />
+              <span className="hidden sm:inline">Tasks</span>
+              <span className="rounded-full bg-[#FFF1ED] px-1.5 py-0.2 text-[10px] text-[#973311] tabular-nums">
+                {tasks.length}
+              </span>
+            </button>
+            <Link
+              href="/vyapar"
+              className="hidden items-center gap-1 rounded-full border border-[#D4E6EE] bg-[#F2FAFD] px-3 py-1.5 text-[#0E7C90] transition hover:bg-[#E1F3FF] sm:inline-flex"
+            >
+              Admin <ArrowUpRight className="h-3 w-3" />
+            </Link>
+            <Link
+              href={shopHref}
+              className="hidden items-center gap-1 rounded-full border border-[#E8D5CD] bg-[#FFF4EF] px-3 py-1.5 text-[#973311] transition hover:bg-[#FFE9E0] md:inline-flex"
+            >
+              Shop <ArrowUpRight className="h-3 w-3" />
+            </Link>
+            <Link
+              href="/overview"
+              className="hidden items-center gap-1 rounded-full border border-[#E3CFC4] bg-white px-3 py-1.5 text-[#241916] transition hover:bg-[#FFF1ED] lg:inline-flex"
+            >
+              Workspace <ArrowUpRight className="h-3 w-3" />
+            </Link>
+            {activeWorkspace?.is_demo && (
+              <button
+                type="button"
+                onClick={() => setShowLoginModal(true)}
+                className="rounded-full bg-[#141110] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#2F2623]"
+              >
+                Sign in
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Pure Voice, Camera & Screen-Share Stage (No Text Chat Box!) */}
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-6 px-4 py-8 text-center sm:px-6">
+      {/* Main Spatial Voice Stage */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-6 px-4 py-8 text-center sm:px-6">
         {error && (
-          <div className="flex w-full max-w-lg items-center justify-between gap-2 rounded-2xl border border-[#BA1A1A]/30 bg-[#FFDAD6]/80 px-4 py-2 text-xs font-medium text-[#93000A]">
+          <div className="flex w-full max-w-xl items-center justify-between gap-2 rounded-2xl border border-[#BA1A1A]/30 bg-[#FFDAD6]/85 px-4 py-2.5 text-xs font-semibold text-[#93000A] shadow-xs">
             <span>{error}</span>
             <button type="button" onClick={clearError} className="shrink-0">
               <X className="h-3.5 w-3.5" />
@@ -247,35 +304,42 @@ export default function NexoraStudioPage() {
           </div>
         )}
 
-        <VoiceOrb
-          state={analyzing ? "thinking" : orbState}
-          level={audioLevel}
-          heardSpeech={heardSpeech}
-          onClick={() => interruptAndListen()}
-        />
+        {/* Hero Orb + Headline */}
+        <div className="flex flex-col items-center gap-4">
+          <VoiceOrb
+            state={analyzing ? "thinking" : orbState}
+            level={audioLevel}
+            heardSpeech={heardSpeech}
+            onClick={() => interruptAndListen()}
+          />
 
-        <div className="space-y-1.5">
-          <h1
-            className="text-2xl font-extrabold tracking-tight text-[#141110] sm:text-4xl"
-            style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
-          >
-            NEXORA — How can we help you?
-          </h1>
-          <p className="mx-auto max-w-lg text-xs text-[#6F5A53] sm:text-sm">
-            Zero typing. Keep talking while your floating transparent overlay rides over your
-            inventory, bills, packets, or live website as it builds.
-          </p>
+          <div className="space-y-2">
+            <h1
+              className="text-3xl font-extrabold tracking-tight text-[#141110] sm:text-5xl"
+              style={{ fontFamily: "var(--font-bricolage), var(--font-devanagari), sans-serif" }}
+            >
+              Say it once.{" "}
+              <span className="bg-gradient-to-r from-[#C7441B] via-[#D97706] to-[#0E7C90] bg-clip-text text-transparent">
+                Watch it happen.
+              </span>
+            </h1>
+            <p className="mx-auto max-w-xl text-xs leading-relaxed text-[#645049] sm:text-sm">
+              Zero chat box. Talk hands-free in 11 Indian languages while your transparent{" "}
+              <strong>Pop Out</strong> overlay rides over LeetCode, bills, inventory, or your live
+              store as it builds.
+            </p>
+          </div>
         </div>
 
-        {/* Primary Floating Overlay Triggers */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+        {/* Unified Floating Glass Action Dock */}
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-3xl border border-[#E5D4CA] bg-white/80 p-2 shadow-[0_18px_45px_-22px_rgba(20,17,16,0.28)] backdrop-blur-xl">
           <button
             type="button"
             onClick={() => (liveActive ? endCall() : void startCall("voice"))}
             className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold shadow-sm transition active:scale-95 ${
               liveActive
-                ? "bg-[#DC2626] text-white"
-                : "bg-[#D94E2A] text-white hover:bg-[#C2411F]"
+                ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
+                : "bg-gradient-to-r from-[#C7441B] to-[#E26032] text-white hover:brightness-105"
             }`}
           >
             <Mic className="h-4 w-4" />
@@ -285,33 +349,35 @@ export default function NexoraStudioPage() {
           <button
             type="button"
             onClick={() => void switchMode("camera")}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-extrabold transition active:scale-95 ${
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-bold transition active:scale-95 ${
               liveActive && liveMode === "camera"
                 ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-[#0E7C90]/30 bg-[#E1F3FF] text-[#0E7C90] hover:bg-[#CBEBFF]"
+                : "border-[#CCE4EE] bg-[#F0F9FC] text-[#0E7C90] hover:bg-[#DFF2F9]"
             }`}
           >
             <Video className="h-4 w-4" />
-            Floating Camera
+            Camera
           </button>
 
           <button
             type="button"
             onClick={() => void switchMode("screen")}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-extrabold transition active:scale-95 ${
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-bold transition active:scale-95 ${
               liveActive && liveMode === "screen"
                 ? "border-sky-600 bg-sky-600 text-white"
-                : "border-[#241916]/15 bg-white text-[#141110] hover:bg-[#FFF1ED]"
+                : "border-[#E3CFC4] bg-white text-[#141110] hover:bg-[#FFF3ED]"
             }`}
           >
             <MonitorUp className="h-4 w-4 text-[#0E7C90]" />
             Share Screen
           </button>
 
+          <span className="hidden h-6 w-px bg-[#E6D5CC] sm:inline-block" aria-hidden="true" />
+
           <button
             type="button"
             onClick={() => imgInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-white px-4 py-2.5 text-xs font-bold text-[#241916] hover:bg-[#FFF1ED]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-3.5 py-2.5 text-xs font-bold text-[#3E2F2A] transition hover:border-[#E3CFC4] hover:bg-[#FFF3ED]"
           >
             <ImagePlus className="h-4 w-4 text-[#D94E2A]" />
             Snap / Bill
@@ -320,88 +386,157 @@ export default function NexoraStudioPage() {
           <button
             type="button"
             onClick={() => docInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-white px-4 py-2.5 text-xs font-bold text-[#241916] hover:bg-[#FFF1ED]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-3.5 py-2.5 text-xs font-bold text-[#3E2F2A] transition hover:border-[#E3CFC4] hover:bg-[#FFF3ED]"
           >
             <FileUp className="h-4 w-4 text-[#9A5B13]" />
             Upload Doc
           </button>
         </div>
 
-        {/* Live Spoken Caption Summary (when not empty) */}
+        {/* Live Response + Full Detail / Code Showcase Card */}
         {lastArtifact && (
-          <div className="w-full max-w-xl rounded-2xl border border-[#DEC0B8] bg-white/90 px-4 py-3 text-left shadow-xs">
-            <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
-              <span className="rounded-full bg-[#FFF1ED] px-2 py-0.5 text-[#973311]">
-                {lastArtifact.badge}
+          <section className="w-full max-w-3xl overflow-hidden rounded-3xl border border-[#E5D4CA] bg-white/90 text-left shadow-[0_20px_50px_-28px_rgba(20,17,16,0.3)] backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE2DA] bg-[#FFFBF8] px-4 py-2.5 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0E9] px-2.5 py-0.5 text-[#973311]">
+                <Sparkles className="h-3 w-3" /> {lastArtifact.badge}
               </span>
-              {lastArtifact.latencyMs ? (
-                <span className="font-mono text-[#8B716A]">{lastArtifact.latencyMs} ms</span>
-              ) : null}
+              <div className="flex items-center gap-2 text-[#8B716A]">
+                {lastArtifact.sourceUrl && (
+                  <a
+                    href={lastArtifact.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#0E7C90] hover:underline"
+                  >
+                    {lastArtifact.sourceLabel || "Source"} <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                )}
+                {lastArtifact.latencyMs ? (
+                  <span className="font-mono">{lastArtifact.latencyMs} ms</span>
+                ) : null}
+              </div>
             </div>
-            <p className="mt-1.5 text-xs font-medium text-[#1D1614]">{lastArtifact.replyText}</p>
-            {lastArtifact.detailText && (
-              <p className="mt-1.5 whitespace-pre-wrap rounded-xl bg-[#FFF8F6] p-2.5 text-[11px] leading-relaxed text-[#3B2E2B]">
-                {lastArtifact.detailText}
+
+            <div className="space-y-2.5 p-4 sm:p-5">
+              {lastArtifact.userText && (
+                <p className="text-[11px] font-semibold text-[#8B716A]">
+                  You: &ldquo;{lastArtifact.userText}&rdquo;
+                </p>
+              )}
+              <p className="text-sm font-semibold leading-relaxed text-[#141110]">
+                {lastArtifact.replyText}
               </p>
-            )}
-            {lastArtifact.codeBlock && (
-              <pre className="mt-2 max-h-56 overflow-auto rounded-xl bg-[#11141B] p-3 font-mono text-[11px] leading-relaxed text-emerald-200">
-                {lastArtifact.codeBlock}
-              </pre>
-            )}
-          </div>
+
+              {lastArtifact.detailText && (
+                <div className="whitespace-pre-wrap rounded-2xl border border-[#F0E1D8] bg-[#FAF5F0] p-3.5 text-xs leading-relaxed text-[#3B2E2B]">
+                  {lastArtifact.detailText}
+                </div>
+              )}
+
+              {lastArtifact.codeBlock && (
+                <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0F131A]">
+                  <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2 text-[10px] font-bold text-emerald-300">
+                    <span>Full Code Solution</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCode()}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+                    >
+                      {copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedCode ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <pre className="max-h-64 overflow-auto p-3.5 font-mono text-[11px] leading-relaxed text-emerald-100">
+                    {lastArtifact.codeBlock}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
-        {/* Tap-to-Try Voice Commands (Instant Execution, No Text Input) */}
-        <div className="grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
-          {QUICK_COMMANDS.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              onClick={() => void runVoicePrompt(s.prompt)}
-              className="rounded-2xl border border-[#DEC0B8] bg-white px-4 py-3 text-left transition hover:border-[#D94E2A]/60 hover:bg-[#FFFBF9]"
+        {/* 4 Polished Bento Voice-Command Cards */}
+        <section className="grid w-full max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {QUICK_COMMANDS.map((cmd) => {
+            const Icon = cmd.icon;
+            return (
+              <button
+                key={cmd.label}
+                type="button"
+                onClick={() => void runVoicePrompt(cmd.prompt)}
+                className="group flex flex-col justify-between rounded-2xl border border-[#E7D8CF] bg-white/85 p-4 text-left shadow-[0_10px_28px_-22px_rgba(20,17,16,0.3)] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#D94E2A]/45 hover:bg-white hover:shadow-[0_16px_36px_-22px_rgba(20,17,16,0.32)]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${cmd.tint}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[9px] font-bold text-[#6F5A53]">
+                      {cmd.tag}
+                    </span>
+                  </div>
+                  <p
+                    className="mt-3 text-sm font-extrabold text-[#141110]"
+                    style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+                  >
+                    {cmd.label}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#5B4841]">
+                    &ldquo;{cmd.prompt}&rdquo;
+                  </p>
+                </div>
+                <div className="mt-3 flex items-center justify-between text-[10px] font-semibold text-[#8B716A]">
+                  <span className="truncate">{cmd.hint}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#D94E2A] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Cross-page Continuous Call Strip */}
+        <footer className="flex flex-col items-center gap-2.5 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-[#57423C]">
+            <span className="text-[#8B716A]">Keep talking across:</span>
+            <Link
+              href="/inventory"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5D4CA] bg-white/80 px-3 py-1 transition hover:border-[#D94E2A]/50 hover:bg-white"
             >
-              <p className="text-[11px] font-extrabold text-[#D94E2A]">{s.label}</p>
-              <p className="mt-0.5 text-xs font-semibold text-[#241916]">&ldquo;{s.prompt}&rdquo;</p>
-              <p className="mt-1 text-[10px] text-[#7A635B]">{s.hint}</p>
-            </button>
-          ))}
-        </div>
-
-        {/* Navigate Anywhere — Call Stays Running on Top! */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-[11px] font-bold text-[#57423C]">
-          <span className="text-[#8B716A]">Keep talking across:</span>
-          <Link
-            href="/inventory"
-            className="inline-flex items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1 hover:border-[#D94E2A]/60"
+              <Package className="h-3 w-3 text-[#D94E2A]" /> Inventory
+            </Link>
+            <Link
+              href={shopHref}
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5D4CA] bg-white/80 px-3 py-1 transition hover:border-[#2D6A4F]/50 hover:bg-white"
+            >
+              <Store className="h-3 w-3 text-[#2D6A4F]" /> Live Store
+            </Link>
+            <Link
+              href="/vyapar"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5D4CA] bg-white/80 px-3 py-1 transition hover:border-[#0E7C90]/50 hover:bg-white"
+            >
+              <Receipt className="h-3 w-3 text-[#0E7C90]" /> Admin Access
+            </Link>
+            <Link
+              href="/knowledge"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5D4CA] bg-white/80 px-3 py-1 transition hover:border-[#9A5B13]/50 hover:bg-white"
+            >
+              <BookOpenText className="h-3 w-3 text-[#9A5B13]" /> Knowledge
+            </Link>
+          </div>
+          <p
+            className="text-[10px] text-[#8B716A]"
+            style={{ fontFamily: "var(--font-red-hat-mono), monospace" }}
           >
-            <Package className="h-3 w-3 text-[#D94E2A]" /> Inventory
-          </Link>
-          <Link
-            href={shopHref}
-            className="inline-flex items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1 hover:border-[#D94E2A]/60"
-          >
-            <Store className="h-3 w-3 text-[#2D6A4F]" /> Live Store
-          </Link>
-          <Link
-            href="/vyapar"
-            className="inline-flex items-center gap-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1 hover:border-[#D94E2A]/60"
-          >
-            <Camera className="h-3 w-3 text-[#0E7C90]" /> Admin Access
-          </Link>
-        </div>
-
-        <p
-          className="text-[10px] text-[#8B716A]"
-          style={{ fontFamily: "var(--font-red-hat-mono), monospace" }}
-        >
-          Saaras v4 · Bulbul v4-flash · sarvam-105b · glm5.3-flash · gemma4 Vision · Screen Share
-        </p>
+            Saaras v4 · Bulbul v4-flash · sarvam-105b · glm5.3-flash · gemma4 Vision · Pop Out PiP
+          </p>
+        </footer>
       </main>
 
       {/* Slide-over Tasks Drawer */}
       {tasksDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#141110]/30 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#141110]/35 backdrop-blur-[2px]">
           <div className="flex h-full w-full max-w-sm flex-col border-l border-[#DEC0B8] bg-[#FFF8F6] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#DEC0B8] px-4 py-3.5">
               <div>
