@@ -579,13 +579,6 @@ def samvaad_outbound_call_me(
         "user_config": {
             "user_phone_number": to_number,
         },
-        "webhook_config": {
-            "metadata": {
-                "workspace_slug": ctx.workspace.slug,
-                "reminder_text": clean_text[:200],
-                "due_label": payload.due_label,
-            }
-        },
     }
     try:
         resp = httpx.post(
