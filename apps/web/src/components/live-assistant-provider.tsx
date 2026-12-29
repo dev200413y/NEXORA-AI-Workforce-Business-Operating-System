@@ -33,6 +33,7 @@ import {
 import { StudioStoreArtifact } from "@/components/studio-store-artifact";
 import type { OrbState } from "@/components/voice-orb";
 import { apiRequest, ApiError, getStoredToken } from "@/lib/api";
+import { createCalendarReminder, getGoogleAccessToken } from "@/lib/google-workspace";
 import type {
   StoreConfigData,
   StudioExtractResponse,
@@ -653,6 +654,36 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         }
       }
 
+      // Hands-free Voice -> Auto-create Google Calendar event when user already connected Google!
+      const wantsCalendar =
+        draft &&
+        draft.task_type !== "gmail_draft" &&
+        /calendar|meeting|appointment|schedule|कैलेंडर|मीटिंग/i.test(data.transcript);
+      if (wantsCalendar && draft && getGoogleAccessToken()) {
+        void createCalendarReminder({
+          summary: draft.title,
+          dueLabel: draft.due_label || "Today",
+          description: `Voice reminder (${draft.priority})`,
+        })
+          .then((calRes) => {
+            setLastArtifact((prev) =>
+              prev && prev.id === uid
+                ? {
+                    ...prev,
+                    badge: "Google Calendar · Added",
+                    sourceLabel: "Open Calendar",
+                    sourceUrl: calRes.html_link || "https://calendar.google.com",
+                    replyText: `Added "${draft.title}" (${draft.due_label}) directly to your Google Calendar!`,
+                  }
+                : prev
+            );
+            speakReply(`Added ${draft.title} to your Google Calendar!`, data.detected_language);
+          })
+          .catch(() => {
+            // Fall back cleanly to the visible "Add to Google Calendar" button on screen.
+          });
+      }
+
       speakReply(data.spoken_confirmation, data.detected_language);
     },
     [attachVisualMode, overlaySize, recordTurn, router, speakReply]
@@ -1073,6 +1104,16 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         dt.style.cssText = "font-size:11px;color:#e2e8f0;line-height:1.42;white-space:pre-wrap;";
         dt.textContent = lastArtifact.detailText;
         rp.appendChild(dt);
+      }
+      if (lastArtifact.sourceUrl) {
+        const lnk = win.document.createElement("a");
+        lnk.href = lastArtifact.sourceUrl;
+        lnk.target = "_blank";
+        lnk.rel = "noreferrer";
+        lnk.textContent = `${lastArtifact.sourceLabel || "Open"} ↗`;
+        lnk.style.cssText =
+          "display:inline-flex;align-self:flex-start;padding:5px 10px;border-radius:99px;background:#0284c7;color:#fff;font-size:11px;font-weight:700;text-decoration:none;";
+        rp.appendChild(lnk);
       }
       if (lastArtifact.codeBlock) {
         const bar = win.document.createElement("div");
