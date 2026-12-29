@@ -661,27 +661,32 @@ def samvaad_outbound_call_me(
 
 
 def _lookup_call_context(phone: str, db: Session) -> dict[str, Any]:
+    from datetime import UTC, datetime, timedelta
+
     from app.models.governance import AuditLog
 
     digits = re.sub(r"\D", "", phone or "")
-    tail = digits[-10:] if len(digits) >= 10 else digits
-    rows = list(
-        db.scalars(
-            select(AuditLog)
-            .where(AuditLog.event_type == "samvaad.outbound_call_initiated")
-            .order_by(AuditLog.created_at.desc())
-            .limit(25)
-        )
-    )
+    tail = digits[-10:] if len(digits) >= 10 else ""
+    cutoff = datetime.now(UTC) - timedelta(minutes=15)
     matched: AuditLog | None = None
-    for row in rows:
-        meta = row.metadata_json or {}
-        to_digits = re.sub(r"\D", "", str(meta.get("to_number") or row.entity_id or ""))
-        if tail and to_digits.endswith(tail):
-            matched = row
-            break
-    if not matched and rows:
-        matched = rows[0]
+    if tail:
+        rows = list(
+            db.scalars(
+                select(AuditLog)
+                .where(
+                    AuditLog.event_type == "samvaad.outbound_call_initiated",
+                    AuditLog.created_at >= cutoff,
+                )
+                .order_by(AuditLog.created_at.desc())
+                .limit(25)
+            )
+        )
+        for row in rows:
+            meta = row.metadata_json or {}
+            to_digits = re.sub(r"\D", "", str(meta.get("to_number") or row.entity_id or ""))
+            if to_digits.endswith(tail):
+                matched = row
+                break
 
     if not matched:
         return {
@@ -690,7 +695,10 @@ def _lookup_call_context(phone: str, db: Session) -> dict[str, Any]:
             "reminder_text": "",
             "due_label": "",
             "workspace_name": "NEXORA",
-            "greeting": "Namaste! NEXORA Voice Assistant bol raha hoon. Bataiye kaise help karoon?",
+            "greeting": (
+                "Namaste! NEXORA Voice Assistant bol raha hoon. "
+                "Aap task, reminder, stock update ya shop help ke liye bol sakte hain!"
+            ),
         }
 
     meta = matched.metadata_json or {}
