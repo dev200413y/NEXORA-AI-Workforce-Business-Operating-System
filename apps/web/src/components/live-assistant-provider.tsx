@@ -171,6 +171,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
 
   // Media / Audio refs (NEVER torn down on route changes!)
   const audioOutRef = useRef<HTMLAudioElement | null>(null);
+  const captureVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const visualStreamRef = useRef<MediaStream | null>(null);
   const audioStreamRef = useRef<MediaStream | null>(null);
@@ -210,16 +211,18 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
     }
   }, []);
 
-  // Re-attach live MediaStream whenever overlay expands/resizes or mode changes
+  // Re-attach live MediaStream whenever overlay expands/resizes, mode changes, or PiP toggles
   useEffect(() => {
-    const v = previewVideoRef.current;
-    if (v && visualStreamRef.current && (liveMode === "camera" || liveMode === "screen")) {
-      if (v.srcObject !== visualStreamRef.current) {
-        v.srcObject = visualStreamRef.current;
+    const stream = visualStreamRef.current;
+    if (!stream || (liveMode !== "camera" && liveMode !== "screen")) return;
+    for (const el of [captureVideoRef.current, previewVideoRef.current]) {
+      if (!el) continue;
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
       }
-      void v.play().catch(() => {});
+      void el.play().catch(() => {});
     }
-  }, [liveMode, overlaySize, overlayVisible]);
+  }, [liveMode, overlaySize, overlayVisible, pipOpen]);
 
   const setSelectedLang = useCallback((lang: { code: string; label: string }) => {
     setSelectedLangState(lang);
@@ -270,6 +273,9 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
     if (previewVideoRef.current) {
       previewVideoRef.current.srcObject = null;
     }
+    if (captureVideoRef.current) {
+      captureVideoRef.current.srcObject = null;
+    }
   }, []);
 
   const stopPlayback = useCallback(() => {
@@ -281,8 +287,15 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const captureVisualFrame = useCallback(async (): Promise<Blob | null> => {
-    const v = previewVideoRef.current;
-    if (!v || v.videoWidth === 0 || v.videoHeight === 0 || !visualStreamRef.current) return null;
+    const cap = captureVideoRef.current;
+    const prev = previewVideoRef.current;
+    const v =
+      cap && cap.videoWidth > 0 && cap.videoHeight > 0
+        ? cap
+        : prev && prev.videoWidth > 0 && prev.videoHeight > 0
+          ? prev
+          : null;
+    if (!v || !visualStreamRef.current) return null;
     const maxW = liveModeRef.current === "screen" ? 1024 : 768;
     const scale = Math.min(1, maxW / v.videoWidth);
     const canvas = document.createElement("canvas");
@@ -487,9 +500,10 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
           visualStreamRef.current = sStream;
           setLiveMode("screen");
           liveModeRef.current = "screen";
-          if (previewVideoRef.current) {
-            previewVideoRef.current.srcObject = sStream;
-            await previewVideoRef.current.play().catch(() => {});
+          for (const el of [captureVideoRef.current, previewVideoRef.current]) {
+            if (!el) continue;
+            el.srcObject = sStream;
+            await el.play().catch(() => {});
           }
           return true;
         } catch {
@@ -512,9 +526,10 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         visualStreamRef.current = cStream;
         setLiveMode("camera");
         liveModeRef.current = "camera";
-        if (previewVideoRef.current) {
-          previewVideoRef.current.srcObject = cStream;
-          await previewVideoRef.current.play().catch(() => {});
+        for (const el of [captureVideoRef.current, previewVideoRef.current]) {
+          if (!el) continue;
+          el.srcObject = cStream;
+          await el.play().catch(() => {});
         }
         return true;
       } catch {
@@ -1346,8 +1361,17 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
       {/* Persistent Audio Engine — stays alive across ALL route navigations! */}
       <audio ref={audioOutRef} className="hidden" />
 
-      {/* Global Floating Transparent Glass PiP Overlay ("Screen ke Upar Screen") */}
-      {overlayVisible && (
+      {/* Always-mounted offscreen frame decoder so camera/screen capture keeps working when PiP hides the in-page card */}
+      <video
+        ref={captureVideoRef}
+        playsInline
+        muted
+        aria-hidden="true"
+        className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px opacity-0"
+      />
+
+      {/* Global Floating Transparent Glass PiP Overlay — hidden while OS-level Always-On-Top PiP window is open so only ONE card ever shows */}
+      {overlayVisible && !pipOpen && (
         <div
           className={`fixed z-[80] overflow-hidden rounded-3xl border border-white/25 text-white shadow-[0_24px_60px_-15px_rgba(0,0,0,0.6)] backdrop-blur-xl transition-[width,max-height] duration-200 ${
             overlaySize === "pill"
