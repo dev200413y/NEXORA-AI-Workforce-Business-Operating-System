@@ -151,7 +151,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   const [liveMode, setLiveMode] = useState<LiveMode>("voice");
   const [overlayVisible, setOverlayVisible] = useState(false);
   const [overlaySize, setOverlaySize] = useState<OverlaySize>("pip");
-  const [glassOpacity, setGlassOpacity] = useState(72); // 30..95
+  const [glassOpacity, setGlassOpacity] = useState(38); // 18..94 — crisp see-through glass default
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [orbState, setOrbState] = useState<OrbState>("idle");
   const [muted, setMuted] = useState(false);
@@ -990,22 +990,22 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
       setPipOpen(true);
       win.document.title = "NEXORA Live";
       win.document.body.style.cssText =
-        "margin:0;background:#11141B;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding:12px;display:flex;flex-direction:column;gap:8px;height:100vh;box-sizing:border-box;";
+        "margin:0;background:#0e1116;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding:10px 12px;display:flex;flex-direction:column;gap:8px;height:100vh;box-sizing:border-box;";
       win.document.body.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
-            <span style="width:8px;height:8px;border-radius:99px;background:#34d399;display:inline-block;"></span>
+          <span style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;opacity:0.9;">
+            <span style="width:7px;height:7px;border-radius:99px;background:#34d399;display:inline-block;"></span>
             NEXORA Live
           </span>
-          <span id="nx-state" style="font-size:10px;color:#cbd5e1;">Listening…</span>
+          <span id="nx-state" style="font-size:10px;color:#94a3b8;">Listening…</span>
         </div>
-        <div id="nx-reply" style="flex:1;overflow:auto;font-size:12px;line-height:1.4;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:8px;">
-          Ready! Switch to LeetCode, X, or Gmail — I stay right on top.
+        <div id="nx-reply" style="flex:1;overflow:auto;font-size:12px;line-height:1.45;display:flex;flex-direction:column;gap:6px;">
+          <span style="color:#94a3b8;">Listening — speak or snap anything. Only replies & images appear here.</span>
         </div>
         <div style="display:flex;gap:6px;">
-          <button id="nx-snap" style="flex:1;border:0;border-radius:99px;padding:7px 10px;font-size:11px;font-weight:700;background:#fff;color:#11141B;cursor:pointer;">Snap & Ask</button>
-          <button id="nx-mute" style="border:0;border-radius:99px;padding:7px 12px;font-size:11px;font-weight:700;background:rgba(255,255,255,0.16);color:#fff;cursor:pointer;">Mute</button>
-          <button id="nx-end" style="border:0;border-radius:99px;padding:7px 12px;font-size:11px;font-weight:700;background:#dc2626;color:#fff;cursor:pointer;">End</button>
+          <button id="nx-snap" style="flex:1;border:0;border-radius:99px;padding:6px 10px;font-size:11px;font-weight:700;background:#fff;color:#11141B;cursor:pointer;">Snap & Ask</button>
+          <button id="nx-mute" style="border:0;border-radius:99px;padding:6px 12px;font-size:11px;font-weight:700;background:rgba(255,255,255,0.14);color:#fff;cursor:pointer;">Mute</button>
+          <button id="nx-end" style="border:0;border-radius:99px;padding:6px 12px;font-size:11px;font-weight:700;background:#dc2626;color:#fff;cursor:pointer;">End</button>
         </div>
       `;
       win.document.getElementById("nx-snap")?.addEventListener("click", () => {
@@ -1046,21 +1046,31 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
                   ? "Watching camera"
                   : "Listening";
     }
-    if (rp && lastArtifact?.replyText) {
+    if (rp && (lastArtifact?.replyText || lastArtifact?.previewUrl)) {
       rp.innerHTML = "";
+      if (lastArtifact.previewUrl) {
+        const img = win.document.createElement("img");
+        img.src = lastArtifact.previewUrl;
+        img.alt = "Captured view";
+        img.style.cssText =
+          "width:100%;max-height:150px;object-fit:contain;border-radius:10px;background:#07090d;";
+        rp.appendChild(img);
+      }
       if (lastArtifact.userText) {
         const you = win.document.createElement("div");
-        you.style.cssText = "font-size:10px;color:#93c5fd;margin-bottom:4px;font-weight:600;";
+        you.style.cssText = "font-size:10px;color:#93c5fd;font-weight:600;";
         you.textContent = `You: "${lastArtifact.userText}"`;
         rp.appendChild(you);
       }
-      const ai = win.document.createElement("div");
-      ai.style.cssText = "font-size:12px;color:#fff;line-height:1.38;font-weight:600;";
-      ai.textContent = lastArtifact.replyText;
-      rp.appendChild(ai);
+      if (lastArtifact.replyText) {
+        const ai = win.document.createElement("div");
+        ai.style.cssText = "font-size:12px;color:#f8fafc;line-height:1.42;font-weight:600;";
+        ai.textContent = lastArtifact.replyText;
+        rp.appendChild(ai);
+      }
       if (lastArtifact.detailText) {
         const dt = win.document.createElement("div");
-        dt.style.cssText = "font-size:11px;color:#e2e8f0;line-height:1.4;margin-top:6px;white-space:pre-wrap;";
+        dt.style.cssText = "font-size:11px;color:#e2e8f0;line-height:1.42;white-space:pre-wrap;";
         dt.textContent = lastArtifact.detailText;
         rp.appendChild(dt);
       }
@@ -1309,7 +1319,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
     }
   };
 
-  const overlayBg = `rgba(17, 20, 27, ${Math.min(0.95, Math.max(0.28, glassOpacity / 100))})`;
+  const overlayBg = `rgba(17, 20, 27, ${Math.min(0.94, Math.max(0.16, glassOpacity / 100))})`;
   const stateLabel =
     orbState === "thinking"
       ? "Thinking…"
@@ -1689,7 +1699,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
                 <span className="shrink-0">Glass</span>
                 <input
                   type="range"
-                  min={32}
+                  min={18}
                   max={94}
                   value={glassOpacity}
                   onChange={(e) => setGlassOpacity(Number(e.target.value))}
