@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NEXORA — Launch Film v3</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px; height: 1080px; overflow: hidden;
+      background: #0a0c10;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0a0c10; }
+    .scene {
+      position: absolute; inset: 0; width: 1920px; height: 1080px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      overflow: hidden; perspective: 1400px;
+    }
+    .obsidian { background: #0b0d12; color: #f8fafc; }
+    .ivory {
+      background:
+        radial-gradient(ellipse 72% 55% at 22% 18%, rgba(245, 166, 35, 0.2), transparent 62%),
+        radial-gradient(ellipse 68% 55% at 84% 82%, rgba(217, 78, 42, 0.14), transparent 64%),
+        #f7f2ea;
+      color: #141110;
+    }
+    .ribbon-layer { position: absolute; inset: -120px; pointer-events: none; transform-style: preserve-3d; }
+    .ribbon { position: absolute; border-radius: 999px; opacity: 0.72; }
+    .paper-dots {
+      position: absolute; inset: 0;
+      background-image: radial-gradient(rgba(20,17,16,0.065) 1.5px, transparent 1.5px);
+      background-size: 28px 28px; pointer-events: none;
+    }
+    .pleat-bg {
+      position: absolute; inset: -240px; transform: rotate(-18deg);
+      background: repeating-linear-gradient(90deg, #0c1220 0px, #162a4a 44px, #1d4ed8 64px, #93c5fd 72px, #0c1220 112px);
+      opacity: 0.85; pointer-events: none;
+    }
+    .pleat-bg.warm { background: repeating-linear-gradient(90deg, #180d0a 0px, #5c1f10 46px, #d94e2a 66px, #fed7aa 74px, #180d0a 112px); }
+    .pleat-bg.emerald { background: repeating-linear-gradient(90deg, #061812 0px, #0e4a35 46px, #10b981 66px, #a7f3d0 74px, #061812 112px); }
+    .pleat-bg.violet { background: repeating-linear-gradient(90deg, #120a22 0px, #3b1c6d 46px, #7c3aed 66px, #ddd6fe 74px, #120a22 112px); }
+    .pleat-bg.teal { background: repeating-linear-gradient(90deg, #07171c 0px, #0e4f60 46px, #06b6d4 66px, #cffafe 74px, #07171c 112px); }
+    .sub-pill {
+      position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%);
+      padding: 13px 32px; border-radius: 999px;
+      background: rgba(12, 14, 18, 0.92); color: #ffffff;
+      font-size: 25px; font-weight: 700; letter-spacing: -0.01em;
+      border: 1.5px solid rgba(255,255,255,0.16);
+      box-shadow: 0 18px 44px -14px rgba(0,0,0,0.6);
+      white-space: nowrap; z-index: 60;
+    }
+    .mono { font-family: "Cascadia Code", "Consolas", "Courier New", monospace; }
+    .dot-live {
+      width: 11px; height: 11px; border-radius: 999px; background: #22c55e;
+      box-shadow: 0 0 16px #22c55e; display: inline-block;
+    }
+    .dot-cam {
+      width: 11px; height: 11px; border-radius: 999px; background: #ef4444;
+      box-shadow: 0 0 16px #ef4444; display: inline-block;
+    }
+    .halftone-bot {
+      position: relative; width: 164px; height: 164px; border-radius: 44px;
+      overflow: hidden; border: 3px solid #141110;
+      box-shadow: 0 24px 54px -20px rgba(20,17,16,0.45);
+    }
+    .halftone-bot::after {
+      content: ""; position: absolute; inset: 0;
+      background-image: radial-gradient(rgba(217, 78, 42, 0.38) 1.5px, transparent 1.5px);
+      background-size: 6px 6px; mix-blend-mode: multiply; pointer-events: none;
+    }
+    .ripple-ring {
+      position: absolute; width: 56px; height: 56px; border-radius: 999px;
+      border: 4px solid #f97316; background: rgba(249, 115, 22, 0.25);
+      pointer-events: none; opacity: 0;
+    }
+    .app-chip {
+      padding: 12px 24px; border-radius: 999px;
+      font-size: 20px; font-weight: 800;
+      background: rgba(255,255,255,0.08);
+      border: 1.5px solid rgba(255,255,255,0.16);
+      color: #e2e8f0;
+    }
+    .app-chip.hot {
+      background: rgba(56,189,248,0.22);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+    }
+    .app-tile {
+      width: 96px; height: 96px; border-radius: 26px;
+      background: #ffffff; border: 2.5px solid #141110;
+      box-shadow: 0 14px 30px -16px rgba(20,17,16,0.35);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; font-size: 13px; font-weight: 800; color: #141110;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="root" data-width="1920" data-height="1080">
+
+    <!-- ==================== SCENE 1: VIDEO CALL + SARVAM HOOK (0 -> 9.39s) ==================== -->
+    <section id="s1" class="scene obsidian clip" data-start="0" data-duration="9.39" data-track-index="1">
+      <div class="ribbon-layer s1-ribbons">
+        <div class="ribbon" style="width:1680px;height:420px;left:-190px;top:85px;transform:rotate(-16deg) rotateX(48deg);background:linear-gradient(90deg,rgba(217,78,42,0.0),rgba(217,78,42,0.88),rgba(249,115,22,0.94),rgba(255,237,213,0.4),transparent);box-shadow:0 0 120px rgba(217,78,42,0.48);"></div>
+        <div class="ribbon" style="width:1700px;height:360px;right:-220px;bottom:60px;transform:rotate(-12deg) rotateX(55deg);background:linear-gradient(90deg,transparent,rgba(14,124,144,0.45),rgba(56,189,248,0.72),rgba(255,255,255,0.45),transparent);box-shadow:0 0 110px rgba(14,124,144,0.38);"></div>
+      </div>
+
+      <!-- Beat 1a: Video Call Hook -->
+      <div class="s1-hook" style="position:relative;z-index:5;text-align:center;display:flex;flex-direction:column;align-items:center;gap:24px;">
+        <div style="display:inline-flex;align-items:center;gap:12px;padding:10px 26px;border-radius:999px;background:rgba(217,78,42,0.22);border:1.5px solid rgba(249,115,22,0.55);color:#fed7aa;font-size:21px;font-weight:800;letter-spacing:0.06em;">
+          <span class="dot-cam"></span> NOW WITH SARVAM AI · LIVE VIDEO CALLS
+        </div>
+        <div class="s1-muted" style="font-size:64px;font-weight:800;letter-spacing:-0.04em;color:rgba(255,255,255,0.46);">
+          Stuck on anything?
+        </div>
+        <div class="s1-sharp" style="font-size:112px;font-weight:900;letter-spacing:-0.048em;line-height:0.96;color:#ffffff;">
+          Just call <span style="color:#fb923c;">NEXORA on video.</span>
+        </div>
+      </div>
+
+      <!-- Beat 1b: NEXORA Female Voice Answers Live! -->
+      <div class="s1-reply" style="position:absolute;z-index:6;display:flex;align-items:center;gap:38px;padding:34px 48px;border-radius:42px;background:rgba(16,22,34,0.94);border:2px solid rgba(249,115,22,0.55);box-shadow:0 40px 100px -20px rgba(249,115,22,0.55);opacity:0;">
+        <img src="./assets/nexora-hero-bot.jpg" alt="NEXORA" style="width:152px;height:152px;border-radius:40px;object-fit:cover;border:3px solid #22c55e;box-shadow:0 0 0 14px rgba(34,197,94,0.16);" />
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800;color:#86efac;letter-spacing:0.06em;">
+            <span class="dot-live"></span> NEXORA LIVE · VIDEO + VOICE + SCREEN
+          </div>
+          <div style="font-size:48px;font-weight:900;letter-spacing:-0.03em;color:#fff;margin-top:8px;">
+            “I see your screen, hear your voice,<br /><span style="color:#fb923c;">and get it done.</span>”
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-pill s1-sub1">Stuck? Hop on a live video call with NEXORA — powered by Sarvam AI.</div>
+      <div class="sub-pill s1-sub2" style="opacity:0;">NEXORA: “I see your screen, hear your voice, and get it done.”</div>
+    </section>
+
+    <!-- ==================== SCENE 2: 3D TILTED TABLET — CALENDAR + GMAIL (9.39 -> 18.55s) ==================== -->
+    <section id="s2" class="scene ivory clip" data-start="9.39" data-duration="9.16" data-track-index="2">
+      <div class="paper-dots"></div>
+      <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:34px;width:100%;">
+        <div class="s2-head" style="text-align:center;">
+          <span style="font-size:36px;font-weight:800;color:rgba(20,17,16,0.38);">Say it once. </span>
+          <span style="font-size:68px;font-weight:900;letter-spacing:-0.04em;color:#141110;">Zero clicks.</span>
+        </div>
+        <div class="s2-tablet" style="width:1460px;border-radius:40px;padding:18px;background:#14161b;box-shadow:0 60px 120px -30px rgba(20,17,16,0.48);transform-style:preserve-3d;">
+          <div style="border-radius:28px;background:#faf8f5;padding:38px 44px;display:grid;grid-template-columns:1fr 1fr;gap:32px;">
+            <div class="s2-cal" style="background:#ffffff;border-radius:26px;padding:30px;border:2px solid #e2e8f0;display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:19px;font-weight:900;color:#0284c7;letter-spacing:0.06em;">GOOGLE CALENDAR</span>
+                <span style="background:#dcfce7;color:#15803d;padding:7px 18px;border-radius:999px;font-size:18px;font-weight:800;">✓ Auto-Added</span>
+              </div>
+              <div style="font-size:36px;font-weight:900;color:#141110;">Client Payment Sync</div>
+              <div style="font-size:24px;color:#475569;font-weight:600;">Tomorrow · 11:00 AM IST</div>
+              <div style="margin-top:8px;padding:14px 18px;border-radius:16px;background:#eff6ff;color:#1d4ed8;font-size:19px;font-weight:700;">
+                “Kal 11 baje meeting Google Calendar pe set kar do”
+              </div>
+            </div>
+            <div class="s2-mail" style="position:relative;background:#ffffff;border-radius:26px;padding:30px;border:2px solid #e2e8f0;display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:19px;font-weight:900;color:#d94e2a;letter-spacing:0.06em;">GMAIL · APPROVAL GATED</span>
+                <span style="background:#ffedd5;color:#c2410c;padding:7px 16px;border-radius:999px;font-size:17px;font-weight:800;">Draft Ready</span>
+              </div>
+              <div style="font-size:21px;font-weight:800;color:#141110;">Order ID 12345 — Delivery Follow-up</div>
+              <div style="font-size:19px;color:#475569;line-height:1.45;">
+                Hi Team, Order ID 12345 is marked delivered but not received. Please share courier proof.
+              </div>
+              <div style="position:relative;margin-top:6px;display:inline-flex;align-self:flex-start;">
+                <div style="background:#14161b;color:#fff;padding:13px 30px;border-radius:999px;font-size:20px;font-weight:800;">
+                  Approve &amp; Send ↗
+                </div>
+                <div class="ripple-ring s2-ripple" style="left:60%;top:-2px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sub-pill s2-sub1">Book Google Calendar meetings &amp; draft emails by voice.</div>
+      <div class="sub-pill s2-sub2" style="opacity:0;">NEXORA: “Calendar booked! Email ready for your approval.”</div>
+    </section>
+
+    <!-- ==================== SCENE 3: LIVE PHONE CALL + HALFTONE WAVE (18.55 -> 27.31s) ==================== -->
+    <section id="s3" class="scene obsidian clip" data-start="18.55" data-duration="8.76" data-track-index="3">
+      <div id="wave-dots" class="s3-ocean" style="position:absolute;bottom:0;left:0;right:0;height:360px;display:grid;grid-template-columns:repeat(48, 1fr);align-items:end;gap:14px;padding:0 40px 26px;opacity:0.65;"></div>
+      <div style="position:relative;z-index:5;display:flex;flex-direction:column;align-items:center;gap:34px;text-align:center;">
+        <div class="s3-hi">
+          <div style="font-size:100px;font-weight:900;letter-spacing:-0.02em;line-height:1.05;color:#ffffff;">
+            हो गया, कल दस बजे।
+          </div>
+          <div style="font-size:28px;color:rgba(248,250,252,0.72);font-weight:600;margin-top:10px;">
+            Real outbound reminder call + inbound tools on Sarvam Samvaad.
+          </div>
+        </div>
+        <div class="s3-bar" style="display:flex;align-items:center;gap:32px;padding:20px 32px;border-radius:999px;background:rgba(24,29,39,0.95);border:2px solid rgba(34,197,94,0.55);box-shadow:0 28px 80px -18px rgba(34,197,94,0.55);">
+          <img src="./assets/nexora-hero-bot.jpg" alt="Call" style="width:68px;height:68px;border-radius:999px;object-fit:cover;border:3px solid #22c55e;" />
+          <div style="text-align:left;">
+            <div style="display:flex;align-items:center;gap:10px;font-size:24px;font-weight:900;">
+              <span class="dot-live"></span> NEXORA AI · On Call
+            </div>
+            <div class="mono" style="font-size:22px;color:#86efac;margin-top:2px;">+91 79658 65417 · 0:11</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span style="padding:10px 20px;border-radius:999px;background:rgba(255,255,255,0.1);font-size:18px;font-weight:700;">Tasks · Stock · Tickets</span>
+            <span style="padding:12px 24px;border-radius:999px;background:#ef4444;color:#fff;font-size:19px;font-weight:800;">End</span>
+          </div>
+        </div>
+      </div>
+      <div class="sub-pill s3-sub1">NEXORA literally calls your phone from +91 79658 65417.</div>
+      <div class="sub-pill s3-sub2" style="opacity:0;">NEXORA: “Namaste! Kal subah 10 baje Rohan ka payment karna hai.”</div>
+    </section>
+
+    <!-- ==================== SCENE 4: ANY BROWSER, ANY APP — FLOATING LIVE (27.31 -> 38.32s) ==================== -->
+    <section id="s4" class="scene obsidian clip" data-start="27.31" data-duration="11.01" data-track-index="4">
+      <div class="ribbon-layer">
+        <div class="ribbon" style="width:1550px;height:380px;left:160px;top:290px;transform:rotate(-7deg);background:radial-gradient(ellipse,rgba(14,124,144,0.36),transparent 68%);"></div>
+      </div>
+      <div style="position:relative;z-index:5;display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;max-width:1660px;">
+        <div class="s4-head" style="text-align:center;">
+          <div style="font-size:66px;font-weight:900;letter-spacing:-0.04em;">
+            Floating over <span style="color:#38bdf8;">ANY browser or app.</span>
+          </div>
+          <div class="s4-chips" style="display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:20px;">
+            <span class="app-chip hot">LeetCode</span>
+            <span class="app-chip">Gmail</span>
+            <span class="app-chip">X / Twitter</span>
+            <span class="app-chip">Google Docs</span>
+            <span class="app-chip">YouTube</span>
+            <span class="app-chip">Sheets</span>
+            <span class="app-chip">Live Camera</span>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.28fr 0.86fr;gap:36px;width:100%;align-items:center;">
+          <!-- Universal Browser Window Mockup -->
+          <div class="s4-browser" style="border-radius:30px;background:#111622;border:2px solid rgba(255,255,255,0.16);overflow:hidden;box-shadow:0 50px 100px -24px rgba(0,0,0,0.78);">
+            <!-- Browser Tab Strip -->
+            <div style="display:flex;align-items:center;gap:10px;padding:14px 20px;background:#0a0e16;border-bottom:1px solid rgba(255,255,255,0.1);font-size:16px;font-weight:700;color:#94a3b8;">
+              <span style="width:12px;height:12px;border-radius:999px;background:#ef4444;"></span>
+              <span style="width:12px;height:12px;border-radius:999px;background:#f59e0b;"></span>
+              <span style="width:12px;height:12px;border-radius:999px;background:#22c55e;"></span>
+              <span style="margin-left:14px;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,0.08);color:#fff;">Any Tab · Any Window · Entire Screen</span>
+              <span class="s4-ok" style="margin-left:auto;padding:5px 16px;border-radius:999px;background:rgba(34,197,94,0.22);border:1.5px solid #22c55e;color:#86efac;font-size:16px;font-weight:900;">✓ 0 ms Accepted</span>
+            </div>
+            <div style="padding:28px 34px;display:flex;flex-direction:column;gap:16px;">
+              <div style="font-size:21px;font-weight:800;color:#e2e8f0;">
+                Example Live Proof — LeetCode #3 (Python3)
+              </div>
+              <pre class="mono" style="font-size:21px;line-height:1.55;color:#a7f3d0;">def lengthOfLongestSubstring(self, s):
+    char_map, left, best = {}, 0, 0
+    for r, ch in enumerate(s):
+        if ch in char_map and char_map[ch] &gt;= left:
+            left = char_map[ch] + 1
+        char_map[ch] = r
+        best = max(best, r - left + 1)
+    return best</pre>
+            </div>
+          </div>
+
+          <div class="s4-pip" style="border-radius:30px;background:#141b2b;border:2px solid rgba(56,189,248,0.55);padding:32px;display:flex;flex-direction:column;gap:18px;box-shadow:0 40px 90px -20px rgba(56,189,248,0.35);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:900;"><span class="dot-live"></span> NEXORA Live</span>
+              <span style="color:#7dd3fc;font-size:18px;font-weight:700;">gemma4 Vision</span>
+            </div>
+            <div style="font-size:25px;line-height:1.45;color:#f8fafc;font-weight:700;">
+              “Share any tab or app — I explain it in Hindi &amp; guide you step-by-step.”
+            </div>
+            <div style="font-size:19px;color:#86efac;font-weight:700;">Works over Docs, Mail, X, Zoom &amp; LeetCode!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-pill s4-sub1">Share ANY screen, browser tab, or app — not just coding.</div>
+      <div class="sub-pill s4-sub2" style="opacity:0;">From Gmail &amp; Docs to LeetCode — Hindi explanation, 0 ms Accepted.</div>
+    </section>
+
+    <!-- ==================== SCENE 5: SNAP · BILL · PUBLISH (38.32 -> 42.68s) ==================== -->
+    <section id="s5" class="scene ivory clip" data-start="38.32" data-duration="4.36" data-track-index="5">
+      <div class="paper-dots"></div>
+      <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:36px;width:100%;max-width:1660px;">
+        <h2 class="s5-head" style="font-size:74px;font-weight:900;letter-spacing:-0.04em;">
+          Snap. Bill. <span style="color:#d94e2a;">Publish Live.</span>
+        </h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:34px;width:100%;">
+          <div class="s5-c1" style="background:#fff;border-radius:30px;padding:34px;border:2px solid rgba(20,17,16,0.1);box-shadow:0 28px 60px -24px rgba(20,17,16,0.22);display:flex;flex-direction:column;gap:14px;">
+            <span style="font-size:18px;font-weight:900;color:#0e7c90;">PACKET OCR</span>
+            <div style="font-size:34px;font-weight:900;">Amul Dahi 400g</div>
+            <div class="mono" style="font-size:23px;color:#334155;line-height:1.7;">MRP ₹35 · Qty 3<br />Expiry: <strong style="color:#d94e2a;">+3 days</strong></div>
+          </div>
+          <div class="s5-c2" style="background:#fffdf9;border-radius:30px;padding:34px;border:2px solid rgba(20,17,16,0.1);box-shadow:0 28px 60px -24px rgba(20,17,16,0.22);display:flex;flex-direction:column;gap:14px;">
+            <span style="font-size:18px;font-weight:900;color:#d94e2a;">VOICE GST BILL</span>
+            <div class="mono" style="font-size:22px;color:#334155;">Biscuit × 5 · ₹50<br />Oil × 2 · ₹280</div>
+            <div style="font-size:40px;font-weight:900;display:flex;align-items:center;gap:12px;">
+              TOTAL
+              <span style="position:relative;color:#d94e2a;padding:4px 16px;">
+                ₹330
+                <svg viewBox="0 0 140 60" style="position:absolute;inset:-8px -10px;width:calc(100% + 20px);height:calc(100% + 16px);" fill="none">
+                  <ellipse class="s5-circle" cx="70" cy="30" rx="62" ry="23" stroke="#d94e2a" stroke-width="5" stroke-linecap="round" stroke-dasharray="300" stroke-dashoffset="300" />
+                </svg>
+              </span>
+            </div>
+          </div>
+          <div class="s5-c3" style="background:linear-gradient(155deg,#1e6f5c,#114539);color:#fff;border-radius:30px;padding:34px;box-shadow:0 28px 60px -24px rgba(20,17,16,0.35);display:flex;flex-direction:column;gap:14px;">
+            <span style="font-size:18px;font-weight:900;color:#bbf7d0;">GLM5.3 STORE</span>
+            <div style="font-size:34px;font-weight:900;">Kaveri Mart</div>
+            <div style="font-size:21px;color:#dcfce7;font-weight:600;">WhatsApp Bag · Soundbox · .xlsx · .pptx</div>
+          </div>
+        </div>
+      </div>
+      <div class="sub-pill">Snap a packet. Speak a GST bill. Publish your live shop.</div>
+    </section>
+
+    <!-- ==================== SCENE 6: DUAL-VOICE MULTILINGUAL MONTAGE (42.68 -> 54.24s) ==================== -->
+    <section id="m1" class="scene obsidian clip" data-start="42.68" data-duration="2.66" data-track-index="6">
+      <div class="pleat-bg warm"></div>
+      <div class="m1-txt" style="position:relative;z-index:5;text-align:center;">
+        <div style="font-size:132px;font-weight:900;color:#ffffff;text-shadow:0 20px 60px rgba(0,0,0,0.6);">हो गया!</div>
+        <div style="font-size:30px;font-weight:800;color:#fed7aa;letter-spacing:0.12em;text-transform:uppercase;margin-top:12px;">Hindi · कल 11 बजे</div>
+      </div>
+    </section>
+    <section id="m2" class="scene obsidian clip" data-start="45.34" data-duration="1.95" data-track-index="6">
+      <div class="pleat-bg"></div>
+      <div class="m2-txt" style="position:relative;z-index:5;text-align:center;">
+        <div style="font-size:102px;font-weight:900;color:#ffffff;text-shadow:0 20px 60px rgba(0,0,0,0.6);">நாளை காலை!</div>
+        <div style="font-size:30px;font-weight:800;color:#bfdbfe;letter-spacing:0.12em;text-transform:uppercase;margin-top:12px;">Tamil · பதினோரு மணி</div>
+      </div>
+    </section>
+    <section id="m3" class="scene obsidian clip" data-start="47.29" data-duration="2.34" data-track-index="6">
+      <div class="pleat-bg emerald"></div>
+      <div class="m3-txt" style="position:relative;z-index:5;text-align:center;">
+        <div style="font-size:122px;font-weight:900;color:#ffffff;text-shadow:0 20px 60px rgba(0,0,0,0.6);">হয়ে গেছে!</div>
+        <div style="font-size:30px;font-weight:800;color:#a7f3d0;letter-spacing:0.12em;text-transform:uppercase;margin-top:12px;">Bengali · কাল এগারোটা</div>
+      </div>
+    </section>
+    <section id="m4" class="scene obsidian clip" data-start="49.63" data-duration="2.19" data-track-index="6">
+      <div class="pleat-bg violet"></div>
+      <div class="m4-txt" style="position:relative;z-index:5;text-align:center;">
+        <div style="font-size:128px;font-weight:900;color:#ffffff;text-shadow:0 20px 60px rgba(0,0,0,0.6);">झालं!</div>
+        <div style="font-size:30px;font-weight:800;color:#ddd6fe;letter-spacing:0.12em;text-transform:uppercase;margin-top:12px;">Marathi · उद्या अकरा वाजता</div>
+      </div>
+    </section>
+    <section id="m5" class="scene obsidian clip" data-start="51.82" data-duration="2.42" data-track-index="6">
+      <div class="pleat-bg teal"></div>
+      <div class="m5-txt" style="position:relative;z-index:5;text-align:center;">
+        <div style="font-size:110px;font-weight:900;color:#ffffff;text-shadow:0 20px 60px rgba(0,0,0,0.6);">అయిపోయింది!</div>
+        <div style="font-size:30px;font-weight:800;color:#cffafe;letter-spacing:0.12em;text-transform:uppercase;margin-top:12px;">Telugu · రేపు పదకొండు</div>
+      </div>
+    </section>
+
+    <!-- ==================== SCENE 7: HALFTONE END CARD (54.24 -> 60.44s) ==================== -->
+    <section id="s7" class="scene ivory clip" data-start="54.24" data-duration="6.2" data-track-index="7">
+      <div class="paper-dots"></div>
+      <div style="position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;gap:30px;text-align:center;">
+        <div class="halftone-bot s7-bot">
+          <img src="./assets/nexora-hero-bot.jpg" alt="NEXORA" style="width:100%;height:100%;object-fit:cover;" />
+        </div>
+        <div class="s7-title" style="font-size:94px;font-weight:900;letter-spacing:-0.045em;line-height:0.96;color:#141110;">
+          Any screen. All your work.<br /><span style="color:#d94e2a;">One voice.</span>
+        </div>
+        <div class="s7-icons" style="display:flex;gap:18px;">
+          <div class="app-tile"><span style="font-size:28px;">📅</span>Calendar</div>
+          <div class="app-tile"><span style="font-size:28px;">✉️</span>Gmail</div>
+          <div class="app-tile"><span style="font-size:28px;">📞</span>Phone</div>
+          <div class="app-tile"><span style="font-size:28px;">👁️</span>Vision</div>
+          <div class="app-tile"><span style="font-size:28px;">🧾</span>Billing</div>
+          <div class="app-tile"><span style="font-size:28px;">🏪</span>Store</div>
+          <div class="app-tile"><span style="font-size:28px;">📊</span>Sheets</div>
+        </div>
+        <div class="s7-url" style="padding:14px 34px;border-radius:999px;background:#141110;color:#fff;font-size:22px;font-weight:800;">
+          NEXORA · Sarvam AI · AWS · nexora-ai-workforce-business-operating-s.amplify.app
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== AUDIO TRACKS (16 TRACKS!) ==================== -->
+    <audio id="bgm" src="./assets/music-sfx-v3.wav" data-start="0" data-duration="60.44" data-track-index="19" data-volume="0.33"></audio>
+
+    <audio id="vo-1a" src="./assets/v1a.mp3" data-start="0.20" data-duration="5.36" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-1b" src="./assets/v1b.mp3" data-start="5.84" data-duration="3.27" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-2a" src="./assets/v2a.mp3" data-start="9.39" data-duration="4.86" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-2b" src="./assets/v2b.mp3" data-start="14.53" data-duration="3.74" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-3a" src="./assets/v3a.mp3" data-start="18.55" data-duration="4.70" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-3b" src="./assets/v3b.mp3" data-start="23.53" data-duration="3.50" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-4a" src="./assets/v4a.mp3" data-start="27.31" data-duration="4.15" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-4b" src="./assets/v4b.mp3" data-start="31.74" data-duration="6.30" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-5a" src="./assets/v5a.mp3" data-start="38.32" data-duration="4.08" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-hi" src="./assets/m_hi.mp3" data-start="42.68" data-duration="2.46" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-ta" src="./assets/m_ta.mp3" data-start="45.34" data-duration="1.75" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-bn" src="./assets/m_bn.mp3" data-start="47.29" data-duration="2.14" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-mr" src="./assets/m_mr.mp3" data-start="49.63" data-duration="1.99" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-te" src="./assets/m_te.mp3" data-start="51.82" data-duration="2.22" data-track-index="20" data-volume="1"></audio>
+    <audio id="vo-v7" src="./assets/v7.mp3" data-start="54.24" data-duration="5.02" data-track-index="20" data-volume="1"></audio>
+  </div>
+
+  <script>
+    const ocean = document.getElementById("wave-dots");
+    for (let i = 0; i < 48; i++) {
+      const col = document.createElement("div");
+      const h = 22 + Math.round(Math.abs(Math.sin(i * 0.34)) * 220);
+      col.className = "ocean-bar";
+      col.style.cssText = `height:${h}px;border-radius:999px;background:repeating-radial-gradient(circle,#f97316 0 4px,transparent 4px 12px);opacity:${(0.35 + Math.sin((i / 47) * Math.PI) * 0.65).toFixed(2)};`;
+      ocean.appendChild(col);
+    }
+
+    const tl = gsap.timeline({ paused: true });
+
+    // Scene 1: Live Video Call Hook + Dual-voice swap
+    tl.fromTo(".s1-ribbons", { x: -130, rotateZ: -3 }, { x: 130, rotateZ: 3, duration: 9.2, ease: "sine.inOut" }, 0);
+    tl.from(".s1-hook", { y: 42, opacity: 0, duration: 0.7, ease: "power3.out" }, 0.15);
+    tl.from(".s1-sharp", { scale: 0.9, y: 30, opacity: 0, duration: 0.65, ease: "back.out(1.6)" }, 1.0);
+    tl.to(".s1-hook", { x: -500, opacity: 0, duration: 0.45, ease: "power3.in" }, 5.45);
+    tl.to(".s1-sub1", { opacity: 0, duration: 0.25 }, 5.55);
+    tl.fromTo(".s1-reply", { x: 460, opacity: 0, scale: 0.92 }, { x: 0, opacity: 1, scale: 1, duration: 0.65, ease: "power4.out" }, 5.75);
+    tl.to(".s1-sub2", { opacity: 1, duration: 0.3 }, 5.85);
+
+    // Scene 2: 3D Tilted Tablet + Dual-voice swap
+    tl.from(".s2-head", { y: 30, opacity: 0, duration: 0.55, ease: "power3.out" }, 9.5);
+    tl.fromTo(".s2-tablet",
+      { rotateY: -14, rotateX: 8, scale: 0.9, opacity: 0 },
+      { rotateY: -4, rotateX: 2, scale: 1, opacity: 1, duration: 0.9, ease: "power3.out" },
+      9.65
+    );
+    tl.to(".s2-tablet", { rotateY: 4, rotateX: 0, duration: 6.5, ease: "sine.inOut" }, 10.6);
+    tl.from(".s2-cal", { y: 28, opacity: 0, duration: 0.55, ease: "power3.out" }, 10.3);
+    tl.from(".s2-mail", { y: 28, opacity: 0, duration: 0.55, ease: "power3.out" }, 11.4);
+    tl.to(".s2-sub1", { opacity: 0, duration: 0.25 }, 14.25);
+    tl.to(".s2-sub2", { opacity: 1, duration: 0.3 }, 14.55);
+    tl.fromTo(".s2-ripple", { scale: 0.2, opacity: 0.95 }, { scale: 2.6, opacity: 0, duration: 0.9, ease: "power2.out" }, 15.2);
+
+    // Scene 3: Live Phone Call + Dual-voice swap
+    tl.from(".s3-hi", { y: 45, opacity: 0, duration: 0.65, ease: "power3.out" }, 18.7);
+    tl.from(".s3-bar", { y: 60, scale: 0.9, opacity: 0, duration: 0.7, ease: "back.out(1.6)" }, 19.3);
+    tl.fromTo(".ocean-bar",
+      { scaleY: 0.35 },
+      { scaleY: 1.15, duration: 0.45, stagger: { each: 0.025, from: "center", repeat: 14, yoyo: true }, ease: "sine.inOut" },
+      18.6
+    );
+    tl.to(".s3-sub1", { opacity: 0, duration: 0.25 }, 23.25);
+    tl.to(".s3-sub2", { opacity: 1, duration: 0.3 }, 23.55);
+
+    // Scene 4: Universal ANY Browser / ANY App + LeetCode 0ms proof
+    tl.from(".s4-head", { y: 28, opacity: 0, duration: 0.55, ease: "power3.out" }, 27.45);
+    tl.from(".s4-chips .app-chip", { y: 20, opacity: 0, scale: 0.88, duration: 0.35, stagger: 0.07, ease: "back.out(1.6)" }, 27.85);
+    tl.fromTo(".s4-browser", { rotateY: 12, x: -60, opacity: 0 }, { rotateY: 5, x: 0, opacity: 1, duration: 0.8, ease: "power3.out" }, 28.4);
+    tl.fromTo(".s4-pip", { rotateY: -12, x: 60, opacity: 0 }, { rotateY: -5, x: 0, opacity: 1, duration: 0.8, ease: "power3.out" }, 29.0);
+    tl.to(".s4-sub1", { opacity: 0, duration: 0.25 }, 31.45);
+    tl.to(".s4-sub2", { opacity: 1, duration: 0.3 }, 31.75);
+    tl.from(".s4-ok", { scale: 0.5, opacity: 0, duration: 0.55, ease: "back.out(2.2)" }, 34.6);
+
+    // Scene 5: Snap · Bill · Publish
+    tl.from(".s5-head", { y: 30, opacity: 0, duration: 0.5, ease: "power3.out" }, 38.45);
+    tl.from(".s5-c1", { x: -80, opacity: 0, duration: 0.5, ease: "power3.out" }, 38.75);
+    tl.from(".s5-c2", { y: 65, opacity: 0, duration: 0.5, ease: "power3.out" }, 39.35);
+    tl.to(".s5-circle", { strokeDashoffset: 0, duration: 0.85, ease: "power2.inOut" }, 39.9);
+    tl.from(".s5-c3", { x: 80, opacity: 0, duration: 0.5, ease: "power3.out" }, 40.35);
+
+    // Scene 6: Dual-voice Multilingual Whip-Cuts
+    tl.from(".m1-txt", { scale: 1.25, opacity: 0, duration: 0.35, ease: "power4.out" }, 42.7);
+    tl.from(".m2-txt", { x: 220, opacity: 0, duration: 0.3, ease: "power4.out" }, 45.35);
+    tl.from(".m3-txt", { x: -220, opacity: 0, duration: 0.3, ease: "power4.out" }, 47.3);
+    tl.from(".m4-txt", { scale: 0.7, opacity: 0, duration: 0.3, ease: "back.out(2)" }, 49.64);
+    tl.from(".m5-txt", { y: 120, opacity: 0, duration: 0.3, ease: "power4.out" }, 51.83);
+
+    // Scene 7: Halftone End Card
+    tl.from(".s7-bot", { scale: 0.7, y: 40, opacity: 0, duration: 0.6, ease: "back.out(1.6)" }, 54.35);
+    tl.from(".s7-title", { y: 40, opacity: 0, duration: 0.6, ease: "power4.out" }, 54.65);
+    tl.from(".s7-icons .app-tile", { y: 34, opacity: 0, scale: 0.85, duration: 0.4, stagger: 0.055, ease: "back.out(1.7)" }, 55.15);
+    tl.from(".s7-url", { y: 24, opacity: 0, duration: 0.5, ease: "power3.out" }, 56.05);
+
+    window.__timelines = { root: tl };
+  </script>
+</body>
+</html>

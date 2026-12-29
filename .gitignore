@@ -35,3 +35,10 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Rendered launch video artifacts (keep HTML compositions tracked, skip bulky media)
+video/**/*.mp4
+video/**/*.wav
+video/**/*.mp3
+video/**/preview/
+video/**/assets/concat.txt

@@ -2,18 +2,18 @@
 
 # NEXORA — Voice-First AI Workforce & Business OS
 
-**One voice. One camera. Your entire business operating system.**
+**Stuck on anything? Just call NEXORA on video — or say it once and watch it run.**
 
 Built for **Startups, E-Commerce Sellers, Small Teams, Creators & Indian Retailers** — **#SarvamYearEndHackathon** (Dec 25–30, 2026) · **Track 5: Stop Procrastinating**
 
-**[Live App](https://nexora-ai-workforce-business-operating-s.amplify.app)** · **[Unified Studio](https://nexora-ai-workforce-business-operating-s.amplify.app/studio)** · **[Admin Access](https://nexora-ai-workforce-business-operating-s.amplify.app/vyapar)** · **[Knowledge Base](https://nexora-ai-workforce-business-operating-s.amplify.app/knowledge)** · **[16s Launch Reel](https://nexora-ai-workforce-business-operating-s.amplify.app/reel)** · **[Live Storefront](https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo)** · **[Backend API](https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health)**
+**[Live App](https://nexora-ai-workforce-business-operating-s.amplify.app)** · **[Voice Studio](https://nexora-ai-workforce-business-operating-s.amplify.app/studio)** · **[Unified /ask](https://nexora-ai-workforce-business-operating-s.amplify.app/ask)** · **[Connectors](https://nexora-ai-workforce-business-operating-s.amplify.app/integrations)** · **[Admin Access](https://nexora-ai-workforce-business-operating-s.amplify.app/vyapar)** · **[Live Storefront](https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo)** · **[Backend Health](https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health)**
 
 ![Track](https://img.shields.io/badge/Hackathon-Sarvam%20Year--End%20%7C%20Track%205-973311?style=flat-square)
-![AWS Live](https://img.shields.io/badge/Deployed-AWS%20Amplify%20%2B%20ECS%20Express%20Mode-16A34A?style=flat-square)
+![AWS Live](https://img.shields.io/badge/Deployed-AWS%20Amplify%20%2B%20ECS%20Canary-16A34A?style=flat-square)
 ![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-11%2F11%20Products%20Wired-005C7A?style=flat-square)
-![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.13-0284C7?style=flat-square)
-![Frontend](https://img.shields.io/badge/Frontend-Next.js%2015%20%7C%20TypeScript-0F172A?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-32%2F32%20Passed-16A34A?style=flat-square)
+![Telephony](https://img.shields.io/badge/Samvaad%20Line-%2B91%2079658%2065417-22C55E?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-38%2F38%20Passed-16A34A?style=flat-square)
+![Frontend](https://img.shields.io/badge/Next.js%2015-TypeScript-0F172A?style=flat-square)
 
 </div>
 
@@ -21,166 +21,104 @@ Built for **Startups, E-Commerce Sellers, Small Teams, Creators & Indian Retaile
 
 ## Why NEXORA?
 
-Modern **startups, e-commerce sellers, small businesses, and retail shops** waste hours switching between complex CRMs, website builders, spreadsheets, email tools, and support tickets.
+Most AI tools stay trapped inside a chat box — built mostly for technical users typing English prompts. **Startups, distributors, retailers, and e-commerce sellers** lose hours jumping between CRMs, Google Calendar, Gmail, spreadsheets, billing apps, inventory sheets, and storefront builders.
 
-**NEXORA puts your entire business workforce behind one multilingual voice & camera interface:**
+**NEXORA puts your entire business workforce behind one multilingual voice, live video/screen, and phone-call OS:**
 
-1. **Zero-CRM Execution (Startups & Small Teams)** — Speak tasks, meeting reminders, customer follow-ups, or Gmail drafts in **11 Indian languages**. NEXORA fills the form live, edits specific fields **in place** (*"Make it high priority and 5 PM"*), and gates external sends behind human approval.
-2. **E-Commerce & Order Support Automation** — Customers or founders log order issues with trackable tickets, priority triage, AI-drafted replies (Approval Inbox gated), and callback scheduling — even from basic keypad phones via **Sarvam Samvaad**.
-3. **Instant Voice-to-Storefront (`/store/[slug]`)** — Go from a spoken product description to a live mobile-first catalogue with shop hours, city, phone link, and real-time stock/clearance badges.
-4. **Camera-to-Catalog & Expiry Tracking (Retail & Quick-Commerce)** — Snap any product packet with the ChatGPT-style camera button inside `/studio` or `/inventory`. **Sarvam `gemma4` Vision** extracts Name, Brand, Category, MRP, Unit, MFD, Expiry, and Batch No, flags `expired` / `expiring_soon` (`≤ 7 days`) batches, and suggests transparent low-stock reorder quantities (`3 × reorder_level − stock_qty`).
+1. **Hands-Free Google Calendar & Gmail** — Say *"Schedule a meeting tomorrow 11 AM on Google Calendar and mail me"* in Hindi, Hinglish, or English. Hinglish IST times are parsed into real **Google Calendar API** events automatically (zero clicks), self-confirmation emails auto-send to your own inbox, and third-party emails stay **human-gated** behind `Send via Gmail` / Approval Inbox.
+2. **Real Indian Phone Line (`Sarvam Samvaad`, `+91 79658 65417`)** — Say *"Schedule a call on my number `<10-digit>`"* (when signed in) and NEXORA places a **real instant outbound call** from `+91 79658 65417` paired with an **On-Start context hook** (`/api/v1/samvaad/call-context`) so the agent greets you with the exact reminder — plus **5 inbound webhook tools** for tasks, SKUs, stock updates, tickets, and expiry alerts.
+3. **Live Camera & Screen Share Over ANY App (`gemma4` Vision)** — Share any browser tab, app, or entire screen (Docs, Gmail, X, Zoom, YouTube, LeetCode) with an optional always-on-top **`Pop Out` PiP** window (and a clean frosted overlay when navigating inside NEXORA). Verified live on AWS solving **LeetCode #3 (`Accepted · Runtime: 0 ms`, 3/3 test cases)**.
+4. **Snap-to-Inventory, GST Billing & Live Storefronts** — Snap any product packet to extract Name, MRP, MFD, Expiry & Batch straight into inventory (`expired` / `expiring_soon ≤ 7d` alerts + reorder hints), speak a GST bill, and publish a themed mobile storefront (`/store/[slug]`) with **WhatsApp Order Bag**, **Mayura** translation, **Indic Soundbox AI**, live charts, **4-sheet `.xlsx`**, and **16:9 `.pptx` pitch decks**.
 
-> **Honest by design:** Every integration and action reports its true state (`Live`, `Demo`, `Awaiting approval`, `Verified`, `Setup needed`, `Not configured`). NEXORA never fakes live OAuth, sent emails, payments, or unreadable OCR dates.
+> **Honest by design:** Every connector and action reports its true live state (`Live`, `Demo`, `Awaiting approval`, `Verified`, `Setup needed`). NEXORA never fakes OAuth connections, sent emails, phone calls, or unreadable OCR dates. Short-lived Google OAuth tokens stay strictly in browser `sessionStorage` — never stored unencrypted in the database.
 
 ---
 
-## Live Architecture (Deployed on AWS)
+## Live Architecture (AWS Production)
 
 ```mermaid
 flowchart LR
-    User["Founders / Sellers / Shop Owners\n(Phone Browser · Desktop · Keypad Call)"] --> Amplify["AWS Amplify Gen 3\nNext.js 15 Mobile & Desktop App"]
-    User --> Samvaad["Sarvam Samvaad (NEXORA v2)\n11 Languages · Native Barge-in"]
-    Amplify -->|"HTTPS REST + Bearer JWT"| ECS["AWS ECS Express Mode\nFastAPI Backend (Always-On)"]
-    Samvaad -->|"HTTPS Tool Webhooks"| ECS
+    User["Founders / Sellers / Teams\n(Voice · Video · Screen · Phone Call)"] --> Amplify["AWS Amplify Gen 3\nNext.js 15 (Runtime Fonts)"]
+    User --> Samvaad["Sarvam Samvaad\n+91 79658 65417 (Inbound & Outbound)"]
+    Amplify -->|"HTTPS REST + Bearer JWT"| ECS["AWS ECS Express Mode\nFastAPI · ap-southeast-2 (3-min Canary)"]
+    Samvaad <-->|"On-Start Hook + Tool Webhooks"| ECS
     Amplify -->|"Chunked MP3 Stream"| Stream["GET /api/v1/voice/stream-tts\nBulbul v4-flash"]
-    ECS --> Sarvam["Sarvam AI Stack\nSaaras v4 • sarvam-105b-conversations\nsarvam-105b • gemma4 Vision • sarvam-vision-v1"]
-    ECS --> DB[("PostgreSQL 16 + pgvector\n(SQLite fallback in demo container)")]
+    ECS --> Sarvam["All 11 Sarvam AI Products\nSaaras v4 • Bulbul v4-flash • 105B\nglm5.3-flash • gemma4 • Document AI"]
+    ECS --> Google["Google Workspace REST APIs\nGmail • Calendar • Drive • Sheets"]
+    ECS --> DB[("PostgreSQL / Aurora Ready\n(SQLite fallback on container)")]
     DB --> Store["Live Public Storefront\n/store/[slug]"]
 ```
 
-### Production Endpoints
-| Service | Live URL |
+### Live Endpoints
+| Service | URL |
 | :--- | :--- |
-| **Web App (3D Showcase Homepage)** | https://nexora-ai-workforce-business-operating-s.amplify.app |
-| **Unified Voice, Camera & Live Video Studio** | https://nexora-ai-workforce-business-operating-s.amplify.app/studio |
-| **Admin Access (GST, Khata, Store Builder, CA CSV)** | https://nexora-ai-workforce-business-operating-s.amplify.app/vyapar |
+| **3D Showcase Homepage** | https://nexora-ai-workforce-business-operating-s.amplify.app |
+| **Pure Voice Studio (Zero Login Wall)** | https://nexora-ai-workforce-business-operating-s.amplify.app/studio |
+| **Unified `/ask` (Chat + Voice + Vision)** | https://nexora-ai-workforce-business-operating-s.amplify.app/ask |
+| **Connectors Marketplace (Gmail / Calendar / Sheets)** | https://nexora-ai-workforce-business-operating-s.amplify.app/integrations |
+| **Admin Access (GST, Khata, Soundbox, `.xlsx`, `.pptx`)** | https://nexora-ai-workforce-business-operating-s.amplify.app/vyapar |
 | **Knowledge Base (`embeddinggemma-2` RAG)** | https://nexora-ai-workforce-business-operating-s.amplify.app/knowledge |
-| **16s Animated Launch Reel (Bulbul v4-flash)** | https://nexora-ai-workforce-business-operating-s.amplify.app/reel |
-| **Public Storefront Demo (`glm5.3` themed)** | https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo |
-| **Inventory & Packet Scanner** | https://nexora-ai-workforce-business-operating-s.amplify.app/inventory |
-| **FastAPI Backend (Health Check)** | https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health |
+| **Public Storefront Demo (`glm5.3-flash`)** | https://nexora-ai-workforce-business-operating-s.amplify.app/store/kaveri-retail-demo |
+| **Unified Warm Login (Firebase Google + Email)** | https://nexora-ai-workforce-business-operating-s.amplify.app/login |
+| **Backend Health Check (AWS ECS)** | https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/health |
+| **Samvaad Outbound Status** | https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws/api/v1/samvaad/status |
 
 ---
 
-## Core Experience
+## Key Features Shipped
 
-### 1. Unified ChatGPT / Claude-Style Studio (`/studio`)
-- **Identical clean interface on Mobile & Desktop** — minimal header (`NEXORA`, language selector, `Tasks (N)` drawer, `Admin Access`, `Shop`, `Workspace`), centered conversation stream with **inline Artifact Cards** (Task/Gmail Draft, Bill Rates / Voice Bill Builder, Product Scan, Live Storefront Preview, Khata confirmation, WhatsApp/App Launch Card), and a floating bottom composer (**`+` Attach Menu** | Text | **Blue Live Video Call** | **Voice Mic**).
-- **Gemini Live-style Video Call (`POST /api/v1/studio/live-video-turn`):** Full-screen rear/front camera viewfinder with hands-free voice, **`Snap & Ask`**, echo-safe barge-in, **live `gemma4` Vision frame analysis + `Saaras v4` STT + `Bulbul v4-flash` streaming audio**, and auto-sync to the chat thread.
-- **Non-blocking Half-Screen Camera Sheet:** Saying natural Hindi/English phrases like *"Is bill mein dekh kis rate pe saman aaya"* opens the camera sheet cleanly at the bottom without interrupting your voice conversation.
-- **ChatGPT-style `+` Attach Menu:** Upload images (`gemma4` Vision), upload **`.txt`/`.md`/`.csv`** directly into **Knowledge Base** (`embeddinggemma-2` RAG), open half-screen camera, or start a live video call.
-- **Smart Voice App Launcher:** Say *"video call chalu karo"*, *"WhatsApp kholo aur message likho..."*, *"Google Drive kholo"*, *"YouTube pe..."*, or *"Admin Access kholo"* — returns pre-filled launch cards honestly (*browsers never auto-send WhatsApp without your tap*).
-- **Voice-to-Storefront (`glm5.3-flash` / `glm5.3`):** Describe your shop once → live themed `/store/[slug]` published immediately with real inventory, expiry deals, WhatsApp order button & Mayura 11-lang translate.
-- **Free Explore Mode:** Opens directly as neutral **`NEXORA — How can we help you?`** (no hardcoded sample shop name!) with **10 free guest turns**, clear counter pill, and warm sign-in modal.
-- **Live Web Lookup (`web_lookup.py`):** Weather (Open-Meteo), FX (`open.er-api.com`), search (DuckDuckGo HTML), India news (Google News RSS) with clickable source links.
+### 1. Pure Voice `/studio` & Unified `/ask`
+- **`/studio` (Zero Chat Box):** Spatial warm terracotta design with glossy 3D `VoiceOrb`, 24-bar waveform, continuous barge-in listening across **11 Indian languages**, zero client-side guest cap, and spotless stage (no auto popup covering the hero!).
+- **Smart Overlay & `Pop Out` PiP:** Transparent frosted glass overlay appears automatically only when navigating away from `/studio` or `/ask` (`/inventory`, `/store/[slug]`, `/vyapar`). Optional **`Pop Out`** button launches Chrome/Edge Document Picture-in-Picture (`360 × 340` borderless window with **captured image preview**, `Copy` code button, and `Open Calendar ↗` link) while offscreen decoding keeps frame capture uninterrupted.
+- **`/ask` (Chat + Voice Together):** Shares the exact same `useLiveAssistant()` engine — text input, voice turns, camera, screen share, `Photo / Bill`, `Upload Doc`, and copyable code blocks synced live in one thread.
 
-### 2. Admin Access (`/vyapar`) & Knowledge Base (`/knowledge`)
-- **Admin Access (`/vyapar`):** GST & Tax Summary (**CGST / SGST auto-split**, ITC estimate from scanned supplier bills, **1-click CA-ready CSV export**), **Party Khata** (customer udhaar & supplier dues, voice-enabled), **1-click Bill-to-Stock**, and `glm5.3` Store Builder.
-- **Knowledge Base (`/knowledge`):** Bulk upload (`.txt`, `.md`, `.csv` auto-FAQ) or paste text → indexed via Sarvam **`embeddinggemma-2`** (with fast lexical fallback) → **`Test a question`** preview box → **auto-RAG grounded directly inside `/studio`**!
-- **Launch Reel (`/reel`):** 16s animated `16:9 / 9:16` teaser synced to a real Sarvam **`bulbul:v4-flash`** (`ishita_enhi_customer`) voiceover MP3 (`apps/web/public/nexora-launch-vo.mp3`).
+### 2. Real Google Workspace Connectors (`/integrations`) & Auto-Heal Auth
+- **Claude / Cowork-Style Connectors UI:** Brand-color icon tiles, category filters, slide-over drawer, and `+ Add custom connector` modal.
+- **Firebase Google Sign-In (`POST /api/v1/auth/firebase`):** One-click **Connect with Google** requests Gmail (`readonly`, `compose`, `send`), Calendar (`readonly`, `events`), Drive & Sheets scopes **and** auto-heals stale Owner workspace sessions via verified Firebase ID tokens (zero `"Workspace membership not found"` loops).
+- **Real REST Endpoints:**
+  - `GET  /api/v1/integrations/gmail/inbox` — live inbox messages
+  - `POST /api/v1/integrations/gmail/send` — RFC 2822 real send (human-gated for third-party recipients; auto-copy to your own inbox when asked!)
+  - `POST /api/v1/integrations/calendar/event` — real Google Calendar events with Hinglish IST parser (`parseDueLabelToIso`)
+  - `POST /api/v1/integrations/sheets/export` — exports real Invoices, Inventory & Party Khata into a new Google Sheet
 
-### 3. Full Multi-Tenant Workspace Modules
-- **Live API-backed:** `/studio`, `/vyapar`, `/knowledge`, `/reel`, `/store/[slug]`, `/login`, `/overview`, `/ask`, `/voice`, `/creator`, `/finance`, `/inventory`, `/crm`, `/support`, `/approvals`, `/integrations`, `/settings`.
-- **Planned shells:** `/workforce`, `/inbox`, `/automations`.
+### 3. Live Sarvam Samvaad Telephony (`+91 79658 65417`)
+- **Voice Auto-Dial & Instant Outbound (`POST /api/v1/samvaad/call-me`):** Matches Hindi/English phrases (`"call me"`, `"schedule a call on my number"`, `"call कर"`), normalizes Indian mobile numbers, blocks demo accounts honestly, and calls Sarvam's official Outbounds API (`/api/outbounds/v1/...`, `X-API-Key: SAMVAAD_API_KEY`).
+- **On-Start Reminder Context Hook (`GET/POST /api/v1/samvaad/call-context`):** Privacy-scoped to exact phone match within **15 minutes** of an outbound call so the agent greets you with the exact reminder text (and gives a clean general inbound greeting to everyone else).
+- **5 Inbound Webhook Tools:**
+  - `POST /api/v1/samvaad/tools/capture-task` — tasks & payment reminders
+  - `POST /api/v1/samvaad/tools/create-ticket` — customer support tickets
+  - `POST /api/v1/samvaad/tools/add-product` — live storefront SKU + expiry + shop hours
+  - `POST /api/v1/samvaad/tools/update-stock` — `add` / `subtract` / `set` qty + low-stock alerts
+  - `GET  /api/v1/samvaad/kirana-alerts/{workspace_slug}` — low-stock & expiring/expired items
 
----
+### 4. Storefront v2 (`/store/[slug]`) & Sarvam Cookbook Toolkit (`/vyapar`)
+- **Storefront v2 (`glm5.3-flash`, Alembic `0010`):** Custom `store_name`, categories, showcase products, fixed `₹` typography, WhatsApp Order Bag, and Mayura multilingual translation.
+- **Sarvam Cookbook Toolkit (`backend/app/api/v1/toolkit.py`):**
+  - **Indic Soundbox AI** (`Bulbul v4-flash` live payment announcements)
+  - **Live Analytics Charts** (`GET /api/v1/toolkit/charts`)
+  - **4-Sheet Excel Export** (`GET /api/v1/toolkit/workbook.xlsx`)
+  - **Downloadable 16:9 PowerPoint Deck** (`POST /api/v1/toolkit/deck.pptx`, `python-pptx`)
 
-## Sarvam AI Stack (All 11 / 11 Products Wired Server-Side)
-
-| # | Sarvam Product | Endpoint / Platform | Model / Agent | Where Used in NEXORA |
-| :-: | :--- | :--- | :--- | :--- |
-| 1 | **Sarvam 105B** | `POST /v2/chat/completions` | `sarvam-105b` & `sarvam-105b-conversations` | `/studio` fast intent & form edits, LangGraph orchestrator, Creator Studio, Support drafts |
-| 2 | **Token Factory** | `POST /v2/chat/completions` (`image_url` base64) | `gemma4` Vision | Camera button in `/studio` & `/inventory` packet scan (MRP/MFD/EXP/Batch) |
-| 3 | **Sarvam Prism** | `POST /v2/systemone` | `sarvam-prism` | `POST /api/v1/voice/triage` fast calibrated intent & priority decisions |
-| 4 | **Saaras** | `POST /speech-to-text` | `saaras:v4` (`codemix`) | 11-language STT in `/studio`, `/ask`, `/voice` |
-| 5 | **Bulbul** | `POST /text-to-speech/stream` & `/text-to-speech` | `bulbul:v4-flash` | Streaming spoken replies in `/studio`, `/voice`, `/overview` |
-| 6 | **Dictate** | `POST /v2/dictate` | `sarvam-dictate-v2` | `POST /api/v1/voice/dictate` clip dictation with custom vocabulary |
-| 7 | **Mayura / Sarvam Translate** | `POST /translate` | `mayura:v1` | `POST /api/v1/voice/translate` + 1-click language bar on `/store/[slug]` |
-| 8 | **Document AI** | `POST /doc-ai/v1/job/...` | `sarvam-vision-v1` | `/finance` invoice & GST extractor |
-| 9 | **Voice Agents** | Sarvam Samvaad (`indus.sarvam.ai`) | `NEXORA v2` | Inbound phone calls + 5 live webhook tools |
-| 10 | **Content Studio** | `POST /voices/create` & `/voices/clone` | `sarvam-voice-clone-v1` | `POST /api/v1/voice/clone-profile` & `/clone-speak` instant voice cloning |
-| 11 | **Cowork (Managed Agents)** | `https://chat.sarvamclaw.sarvam.ai` | `NEXORA Business Companion` (`01MAV0FQ5BZ4YS25QS4WKXJ7E0`) | `POST /api/v1/cowork/setup`, `/message` + `/studio` `Cowork Agent` toggle |
+### 5. Deterministic 1080p Launch Film (HyperFrames + FFmpeg)
+- `video/nexora-v3/index.html` — 60.4s **dual-voice** flagship launch video (`shubh_enhi_ads` + `simran_enhi_customer` + `shubh_hi_ads`), original 120 BPM electronic beat & SFX, sweeping 3D silk ribbons, 3D tilted tablet with approve click ripple, halftone dot-matrix sound wave, rapid-fire 5-language montage (**Hindi · Tamil · Bengali · Marathi · Telugu**), and halftone cream end card rendered via `npx hyperframes render` + FFmpeg 9.1.
 
 ---
 
-## Sarvam Samvaad Webhook Tools
+## Sarvam AI Stack (11 / 11 Products Wired Server-Side)
 
-Base URL: `https://ne-fe5e9036f71a4bf9813f7df7ce00873e.ecs.ap-southeast-2.on.aws`  
-Optional header: `X-Nexora-Webhook-Key: <SAMVAAD_WEBHOOK_SECRET>`
-
-| Tool | Method | Endpoint | Action |
-| :--- | :--- | :--- | :--- |
-| **Capture Task / Follow-up** | `POST` | `/api/v1/samvaad/tools/capture-task` | Saves to `action_tasks` |
-| **Create Support Ticket** | `POST` | `/api/v1/samvaad/tools/create-ticket` | Opens `support_tickets` with order ref & priority |
-| **Add Storefront Product** | `POST` | `/api/v1/samvaad/tools/add-product` | Publishes live `/store/[slug]` item + expiry + hours |
-| **Update Stock by Voice** | `POST` | `/api/v1/samvaad/tools/update-stock` | `add` / `subtract` / `set` qty + expiry/price + low-stock alert |
-| **Check Kirana Alerts** | `GET` | `/api/v1/samvaad/kirana-alerts/{workspace_slug}` | Returns low-stock reorder & expiring/expired items |
-| **Public Storefront Feed** | `GET` | `/api/v1/storefront/{workspace_slug}` | Powers `/store/[slug]` |
-
-Every webhook returns a crisp `"spoken_reply"` for Samvaad to read back live to the caller.
-
----
-
-## Repository Structure
-
-```text
-NEXORA-AI-Workforce-Business-Operating-System/
-├── amplify.jsonc & amplify.yml    # AWS Amplify Gen 3 & Gen 2 configs (apps/web)
-├── docker-compose.yml             # Local PostgreSQL 16 (pgvector) + Redis 7
-├── .env.example                   # Environment template (no real secrets)
-├── backend/
-│   ├── Dockerfile                 # Production container (python:3.13-slim + uv)
-│   ├── entrypoint.sh              # Auto alembic upgrade head + optional seed + uvicorn
-│   ├── apprunner.yaml             # Optional App Runner config + locked requirements.txt
-│   ├── alembic/versions/          # Migrations 0001 -> 0009 (PostgreSQL + SQLite fallback)
-│   ├── app/
-│   │   ├── adapters/              # Sarvam AI (V2 Chat, STT, TTS, Doc AI) & connector protocol
-│   │   ├── agents/                # LangGraph orchestrator + typed tool registry + sanitizer
-│   │   ├── api/v1/                # auth, studio, builder, vyapar, knowledge, cowork, samvaad, etc.
-│   │   ├── core/                  # Config, JWT/bcrypt security, DB, rate_limit, tenant deps
-│   │   ├── models/                # Tenancy, business, tasks, creator, finance, vyapar, knowledge
-│   │   └── schemas/               # Pydantic v2 request/response contracts
-│   └── tests/                     # 32 pytest tests (isolation, studio, vision, vyapar, knowledge)
-└── apps/web/
-    ├── amplify.jsonc              # Amplify Gen 3 Next.js adapter config
-    └── src/
-        ├── app/studio/            # Unified ChatGPT/Claude Voice, Camera & Live Video Studio
-        ├── app/reel/              # 16s animated launch reel synced to Bulbul v4-flash MP3
-        ├── app/store/[slug]/      # Public zero-app storefront (glm5.3 themed + Mayura translate)
-        ├── app/(app)/             # Full workspace (vyapar/Admin Access, knowledge, finance, etc.)
-        └── components/            # LiveVideoCallModal, HalfScreenCameraSheet, StoreArtifact, BillCard
-```
-
----
-
-## Quick Start (Local)
-
-```powershell
-# 1. Clone & configure
-git clone https://github.com/dev200413y/NEXORA-AI-Workforce-Business-Operating-System.git
-cd NEXORA-AI-Workforce-Business-Operating-System
-Copy-Item .env.example .env
-# Add your real SARVAM_API_KEY inside .env (never commit .env!)
-
-# 2. Backend (:8000)
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run python -m app.db.seed
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-
-# 3. Frontend (:3000)
-cd ../apps/web
-npm install
-npm run dev
-```
-
-### Seeded Demo Workspaces (Strictly Isolated)
-
-| Account | Email | Password | Workspace |
-| :--- | :--- | :--- | :--- |
-| **Retail Demo** | `owner@kaveri-retail.demo` | `nexora-demo-2026` | **Kaveri Retail Co.** (`/store/kaveri-retail-demo`) |
-| **Creator Demo** | `mehta@apex-studio.demo` | `nexora-demo-2026` | **Apex Creator Studio** |
+| # | Product | Model / Platform | Role in NEXORA |
+| :-: | :--- | :--- | :--- |
+| 1 | **Sarvam 105B** | `sarvam-105b` / `sarvam-105b-conversations` | ~1.1s JSON routing, in-place form edits, email drafts, GST bills, RAG chat |
+| 2 | **Token Factory** | `gemma4` Vision & `glm5.3-flash` | Packet OCR, live screen-share Q&A/code, themed storefront generation |
+| 3 | **Sarvam Prism** | `sarvam-prism` | Calibrated fast intent & priority triage |
+| 4 | **Saaras** | `saaras:v4` (`codemix`) | 11-language STT in `/studio`, `/ask`, camera & screen turns |
+| 5 | **Bulbul** | `bulbul:v4-flash` | Streaming TTS replies, barge-in, Indic Soundbox AI, launch film dual-voice |
+| 6 | **Dictate** | `sarvam-dictate-v2` | Dictation endpoint with custom vocabulary |
+| 7 | **Mayura / Translate** | `mayura:v1` | Multilingual storefront translation bar |
+| 8 | **Document AI** | `sarvam-vision-v1` | GST invoice & document extraction |
+| 9 | **Voice Agents** | Sarvam Samvaad (`+91 79658 65417`) | Outbound reminder calls, On-Start hook & 5 inbound webhook tools |
+| 10 | **Content Studio** | `sarvam-voice-clone-v1` | Instant voice profile & clone synthesis |
+| 11 | **Cowork** | Managed Agent Companion | Multi-agent workspace companion & ledger integration |
 
 ---
 
@@ -189,23 +127,46 @@ npm run dev
 ```powershell
 cd backend
 uv run ruff check .       # All checks passed!
-uv run mypy app           # Success: no issues found in 47 source files
-uv run pytest -v          # 32 passed
+uv run mypy app           # Success: no issues found in 48 source files
+uv run pytest -q          # 38 passed
 
 cd ../apps/web
 npm run typecheck         # 0 errors
 npm run lint              # eslint . --max-warnings 0
-npm run build             # 23 static routes + dynamic /store/[slug]
+npm run build             # 23 static routes + dynamic /store/[slug] (runtime Google Fonts)
 ```
 
 ---
 
-## Security & Governance
+## Quick Start (Local)
 
-- Server-derived `workspace_id` from signed JWT + DB membership check on every protected route.
-- Cross-tenant isolation tested across auth, tasks, inventory, tickets, and invoices.
-- Tier 3 external actions (`send_email`, `publish_post`, `send_payment_reminder`) stay gated in the Approval Inbox; Tier 4 transfers/refunds are excluded from autonomous execution.
-- Optional HMAC-comparable `X-Nexora-Webhook-Key` protects Samvaad webhook tools.
-- All secrets remain strictly server-side; `.env` and local `.db` files are ignored by `.gitignore`.
-- Per-IP sliding-window rate limiting (`backend/app/core/rate_limit.py`, anti-spoof rightmost `X-Forwarded-For` behind ALB) protects AI, STT/TTS, Cowork, and voice-clone routes from traffic spikes and bots.
-- *Pre-GA hardening note:* Attach persistent managed PostgreSQL (`DATABASE_URL`) for durable production storage and rotate `SARVAM_API_KEY` post-hackathon.
+```powershell
+git clone https://github.com/dev200413y/NEXORA-AI-Workforce-Business-Operating-System.git
+cd NEXORA-AI-Workforce-Business-Operating-System
+Copy-Item .env.example .env
+# Add SARVAM_API_KEY (and optional SAMVAAD_API_KEY / SAMVAAD_WEBHOOK_SECRET) in .env
+
+# Backend (:8000)
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run python -m app.db.seed
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# Frontend (:3000)
+cd ../apps/web
+# Set NEXT_PUBLIC_FIREBASE_* in apps/web/.env.local (never commit .env.local!)
+npm install
+npm run dev
+```
+
+---
+
+## Security & Honest Pre-GA Notes
+
+- **Multi-tenant JWT isolation:** `workspace_id` is always derived server-side from signed JWT + DB membership.
+- **No leaked secrets:** `.env`, `.env.local`, `SAMVAAD_API_KEY`, `SAMVAAD_WEBHOOK_SECRET`, and `SARVAM_API_KEY` stay strictly server-side/gitignored; Firebase web config loads exclusively from `NEXT_PUBLIC_FIREBASE_*` env vars (restricted via HTTP referrers).
+- **Short-lived Google OAuth tokens:** Kept only in `sessionStorage` on the client and never persisted unencrypted in the database.
+- **Human safety gates:** Third-party email sends remain behind explicit human approval; Tier 4 money transfers are excluded from autonomous execution.
+- **Rate limits & auditability:** Per-IP sliding-window protection (`backend/app/core/rate_limit.py`), Audit Log, and Agent Work Ledger.
+- **Deployment honesty:** AWS ECS Express Mode (`ap-southeast-2`, 3-min Canary rollout) currently runs ephemeral SQLite fallback; **Aurora PostgreSQL 17 Serverless v2** is provisioned and ready to attach via `DATABASE_URL` for durable multi-seller persistence across container restarts. Post-hackathon: rotate all API keys and secrets.

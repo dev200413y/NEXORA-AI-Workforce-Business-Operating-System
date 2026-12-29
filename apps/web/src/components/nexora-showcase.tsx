@@ -21,43 +21,43 @@ import {
 const STORY_STEPS = [
   {
     num: "01",
-    tag: "LIVE VIDEO",
-    title: "Solve it on a live video call.",
-    desc: "Point your camera at any supplier bill, product packet, or item and speak in Hindi, Hinglish, or English — Saaras v4, gemma4 Vision, and Bulbul v4-flash answer live with barge-in.",
-    userBubble: "Is bill mein dekh kis rate pe saman aaya",
-    aiBadge: "Live Video · gemma4",
-    aiText: "Oil ₹140/pc, Biscuit ₹10/pc — total ₹330. Review the extracted rates below or add straight to stock.",
-    chips: ["Bill Rates", "gemma4 Vision", "Barge-in Voice", "No hallucination"],
+    tag: "LIVE VIDEO & SCREEN",
+    title: "Floating over ANY browser or app.",
+    desc: "Share your camera, any browser tab, or entire screen — Docs, Gmail, X, Zoom, YouTube, or LeetCode. Saaras v4, gemma4 Vision, and Bulbul v4-flash answer live with an optional Pop Out window.",
+    userBubble: "Explain this LeetCode problem in Hindi and write clean Python.",
+    aiBadge: "Screen Share · gemma4",
+    aiText: "Use Sliding Window + HashMap for O(n) time — full runnable code ready. Verified Accepted at 0 ms runtime (3/3 test cases).",
+    chips: ["ANY Tab / App", "gemma4 Vision", "0 ms LeetCode Proof", "Pop Out PiP"],
   },
   {
     num: "02",
-    tag: "VOICE → STORE",
-    title: "Speak once. Store goes live.",
-    desc: "Say the kind of shop you want — Sarvam Token Factory glm5.3-flash builds a live themed storefront synced to real inventory, expiry deals, and 11-lang Mayura translate.",
-    userBubble: "Organic kirana store — sage green theme, 30-min delivery.",
-    aiBadge: "glm5.3-flash · Published",
-    aiText: "Your live storefront 'Fresh Kirana, Jaipur' is ready — announcement bar, WhatsApp CTA, and live stock attached.",
-    chips: ["glm5.3-flash", "Live Theme", "Mayura 11-Lang", "WhatsApp Order"],
+    tag: "LIVE PHONE CALLS",
+    title: "NEXORA literally calls your phone.",
+    desc: "Connected to our real Sarvam Samvaad Indian number (+91 79658 65417). Get instant outbound reminder calls that greet you with the exact task — or call in for tasks, SKUs, stock, tickets & expiry alerts.",
+    userBubble: "Schedule a call on my number with the payment reminder.",
+    aiBadge: "Samvaad · +91 79658 65417",
+    aiText: "Namaste! Calling your phone live with your exact reminder — plus 5 inbound voice webhook tools active on the same line.",
+    chips: ["Real Outbound Call", "On-Start Hook", "5 Inbound Tools", "11 Languages"],
   },
   {
     num: "03",
-    tag: "ADMIN + RAG",
-    title: "GST, Khata & Knowledge Base.",
-    desc: "Create CGST/SGST bills by voice, track customer udhaar dues, export CA-ready CSVs, and upload .md/.txt/.csv FAQs so embeddinggemma-2 grounds every reply in your rules.",
-    userBubble: "Ramesh ne 500 rupaye jama kar diye.",
-    aiBadge: "Khata Ledger · Saved",
-    aiText: "Recorded ₹500 received from Ramesh. Remaining balance updated live in Admin Access — ready for CSV export.",
-    chips: ["CGST / SGST", "Party Khata", "CA CSV Export", "embeddinggemma-2"],
+    tag: "GOOGLE WORKSPACE",
+    title: "Hands-free Calendar, Gmail & Sheets.",
+    desc: "Say it once in Hinglish — Google Calendar events auto-create with IST parsing, emails draft cleanly (self-copies auto-send, third-party sends stay human-gated), and Invoices/Inventory/Khata export straight to Sheets.",
+    userBubble: "Schedule a meeting tomorrow 11 AM on Google Calendar and mail me.",
+    aiBadge: "Calendar + Gmail · Done",
+    aiText: "Added directly to your Google Calendar for tomorrow 11:00 AM IST and emailed a confirmation copy straight to your Gmail.",
+    chips: ["Auto Calendar", "Send via Gmail", "Sheets Export", "Auto-Heal Auth"],
   },
   {
     num: "04",
-    tag: "LAUNCH & SHIP",
-    title: "Open apps & keep human control.",
-    desc: "Pre-fill WhatsApp messages, jump to Drive/Gmail/Maps, or attach files via the + menu. External emails stay gated behind human approval — nothing sent without your yes.",
-    userBubble: "WhatsApp kholo aur delivery message likh do.",
-    aiBadge: "Pre-filled · Human gated",
-    aiText: "WhatsApp card is ready with your message — tap Open WhatsApp to review and hit Send yourself.",
-    chips: ["DB Verified", "Tier 3 Gated", "Free Explore Mode"],
+    tag: "STORE, GST & DECKS",
+    title: "Snap, bill, publish & export.",
+    desc: "Snap any packet for MRP/expiry OCR, speak a GST bill, launch a themed /store/[slug] with WhatsApp Order Bag, and export Soundbox alerts, live charts, 4-sheet .xlsx workbooks, and 16:9 .pptx decks.",
+    userBubble: "Organic kirana store — sage green theme, 30-min delivery.",
+    aiBadge: "glm5.3-flash · Published",
+    aiText: "Your live storefront is ready with live stock, expiry deals, Mayura translation, WhatsApp Order Bag, and downloadable exports.",
+    chips: ["glm5.3-flash", "Soundbox AI", ".xlsx + .pptx", "Human Gated"],
   },
 ];
 
@@ -205,6 +205,12 @@ export function NexoraShowcase() {
 
           <div className="hidden items-center gap-3 md:flex">
             <Link
+              href="/integrations"
+              className="text-sm font-medium opacity-75 transition hover:opacity-100"
+            >
+              Connectors
+            </Link>
+            <Link
               href="/vyapar"
               className="text-sm font-medium opacity-75 transition hover:opacity-100"
             >
@@ -339,10 +345,10 @@ export function NexoraShowcase() {
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-semibold text-[#6F5A53]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#1E9E5A]" /> Free Explore Mode (10 guest turns)
+                  <span className="h-2 w-2 rounded-full bg-[#1E9E5A]" /> Zero login wall to try
                 </span>
-                <span>11/11 Sarvam AI products</span>
-                <span>32/32 backend tests passing</span>
+                <span>Live phone +91 79658 65417</span>
+                <span>38/38 backend tests passing</span>
               </div>
             </div>
 
