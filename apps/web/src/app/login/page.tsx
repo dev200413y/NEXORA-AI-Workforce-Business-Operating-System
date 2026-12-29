@@ -1,20 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Sparkles, Moon, Sun } from "lucide-react";
+import { ArrowRight, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { useTheme } from "@/components/theme-provider";
-import { StatusBadge } from "@/components/status-badge";
 import { ApiError } from "@/lib/api";
 import { signInWithGoogleFirebase } from "@/lib/firebase";
 
 export default function LoginPage() {
-  const { user, loading, demoLogin, firebaseLogin, login, register } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { user, loading, firebaseLogin, login, register } = useAuth();
   const router = useRouter();
 
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register">("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -26,30 +24,17 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && user && !user.is_demo) {
       router.replace("/studio");
     }
   }, [loading, user, router]);
-
-  const handleDemo = async (account: "retail" | "creator") => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      await demoLogin(account);
-      router.replace("/studio");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Demo login failed.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleGoogle = async () => {
     setError(null);
     setSubmitting(true);
     try {
       const idToken = await signInWithGoogleFirebase();
-      await firebaseLogin(idToken);
+      await firebaseLogin(idToken, workspaceName.trim() || undefined);
       router.replace("/studio");
     } catch (err) {
       const msg =
@@ -76,13 +61,13 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       if (mode === "login") {
-        await login(email, password);
+        await login(email.trim(), password);
       } else {
         await register({
-          email,
-          full_name: fullName,
+          email: email.trim(),
+          full_name: fullName.trim() || email.split("@")[0],
           password,
-          workspace_name: workspaceName,
+          workspace_name: workspaceName.trim() || `${fullName.trim() || "My"} Workspace`,
           workspace_type: workspaceType,
         });
       }
@@ -95,233 +80,193 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <header className="flex h-14 items-center justify-between border-b bg-surface px-6">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent/15 text-accent ring-1 ring-accent/30">
-            <span className="text-sm font-bold">N</span>
-          </div>
-          <span className="text-sm font-semibold tracking-tight text-ink">NEXORA</span>
+    <div
+      className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-x-clip bg-[#FAF5F0] px-4 py-10 text-[#1D1614]"
+      style={{ fontFamily: "var(--font-pt-sans), var(--font-devanagari), sans-serif" }}
+    >
+      {/* Matching ambient spatial backdrop from /studio */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          backgroundImage: [
+            "radial-gradient(circle at 22% 20%, rgba(217,78,42,0.14) 0%, transparent 45%)",
+            "radial-gradient(circle at 82% 26%, rgba(14,124,144,0.11) 0%, transparent 42%)",
+            "radial-gradient(rgba(90,65,55,0.065) 1px, transparent 1px)",
+          ].join(", "),
+          backgroundSize: "auto, auto, 26px 26px",
+        }}
+      />
+
+      {/* Brand Header */}
+      <Link href="/" className="mb-6 flex items-center gap-2.5">
+        <span className="h-9 w-9 overflow-hidden rounded-xl border border-[#E9DCD5] bg-white shadow-xs">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/nexora-hero-bot.jpg" alt="NEXORA" className="h-full w-full object-cover" />
+        </span>
+        <span
+          className="text-xl font-extrabold tracking-tight text-[#141110]"
+          style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+        >
+          NEXORA
+        </span>
+      </Link>
+
+      {/* Single Unified Warm Editorial Auth Card (matches /studio popup!) */}
+      <main className="w-full max-w-md rounded-3xl border border-[#E5D4CA] bg-white/95 p-6 shadow-[0_24px_60px_-24px_rgba(20,17,16,0.25)] backdrop-blur-xl sm:p-7">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#973311]">
+          <Sparkles className="h-3.5 w-3.5" />
+          One Account · Your Own Store &amp; Data
         </div>
+        <h1
+          className="mt-1.5 text-2xl font-bold tracking-tight text-[#141110]"
+          style={{ fontFamily: "var(--font-gelasio), serif" }}
+        >
+          Sign in to NEXORA
+        </h1>
+        <p className="mt-1 text-xs leading-relaxed text-[#57423C]">
+          Get your own isolated storefront, inventory, GST bills, Khata ledger &amp; Google
+          Connectors — secured per account.
+        </p>
+
+        {/* Real 1-click Google Sign-In */}
         <button
           type="button"
-          onClick={toggleTheme}
-          className="inline-flex items-center gap-1.5 rounded-md border bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted"
+          disabled={submitting}
+          onClick={() => void handleGoogle()}
+          className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DEC0B8] bg-white px-4 py-2.5 text-sm font-bold text-[#241916] shadow-xs transition hover:bg-[#FFF1ED] disabled:opacity-60"
         >
-          {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          {theme === "dark" ? "Light" : "Dark"}
+          {submitting ? (
+            <Loader2 className="h-4 w-4 animate-spin text-[#973311]" />
+          ) : (
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FFE9E4] text-xs font-extrabold text-[#973311]">
+              G
+            </span>
+          )}
+          Continue with Google
+          <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[10px] font-bold text-[#0F472A]">
+            Live
+          </span>
         </button>
-      </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center px-4 py-10">
-        <div className="grid w-full gap-8 lg:grid-cols-2 lg:items-start">
-          {/* Left column: positioning + demo workspaces */}
-          <div className="space-y-6">
-            <div>
-              <StatusBadge status="demo" label="Phase 1 • Foundation" />
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-                One intelligence.
-                <br />
-                Every team. Every workflow.
-              </h1>
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                NEXORA is a multi-tenant, permission-aware AI Workforce Platform. Connect your
-                records, delegate to specialist agents, approve external actions, and verify every
-                outcome in the audit ledger.
-              </p>
-            </div>
+        <div className="my-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#884F3E]">
+          <span className="h-px flex-1 bg-[#E7D8CF]" />
+          or continue with email
+          <span className="h-px flex-1 bg-[#E7D8CF]" />
+        </div>
 
-            <div className="rounded-lg border bg-surface p-5 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                <Sparkles className="h-3.5 w-3.5 text-accent" />
-                Isolated Demo Workspaces
-              </div>
-              <p className="text-xs text-ink-muted">
-                Enter a clearly labelled sample workspace backed by the real database and API. No
-                live emails, calls, posts, or payments are executed.
-              </p>
-              <div className="grid gap-2.5 pt-1 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleDemo("retail")}
-                  className="rounded-md border border-accent/40 bg-accent/10 px-3 py-2.5 text-left hover:bg-accent/20 disabled:opacity-50"
-                >
-                  <p className="text-xs font-semibold text-ink">Kaveri Retail Co.</p>
-                  <p className="mt-0.5 text-[11px] text-ink-muted">
-                    Business • Inventory, CRM, Approvals
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleDemo("creator")}
-                  className="rounded-md border bg-canvas px-3 py-2.5 text-left hover:bg-surface-muted disabled:opacity-50"
-                >
-                  <p className="text-xs font-semibold text-ink">Apex Creator Studio</p>
-                  <p className="mt-0.5 text-[11px] text-ink-muted">
-                    Creator • Isolated second tenant
-                  </p>
-                </button>
-              </div>
-            </div>
+        <div className="mb-3 grid grid-cols-2 rounded-xl border border-[#DEC0B8] bg-[#FFFBF8] p-0.5 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("register");
+              setError(null);
+            }}
+            className={`rounded-lg py-1.5 transition ${
+              mode === "register" ? "bg-[#973311] text-[#FFF8F6]" : "text-[#57423C]"
+            }`}
+          >
+            Create account
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setError(null);
+            }}
+            className={`rounded-lg py-1.5 transition ${
+              mode === "login" ? "bg-[#973311] text-[#FFF8F6]" : "text-[#57423C]"
+            }`}
+          >
+            Sign in
+          </button>
+        </div>
 
-            <div className="flex items-start gap-2.5 text-xs text-ink-muted">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-teal" />
-              <p>
-                Workspace tenancy is resolved server-side from your signed JWT session and verified
-                membership. Client-supplied tenant IDs are never trusted.
-              </p>
-            </div>
-          </div>
-
-          {/* Right column: Sign in / Register form */}
-          <div className="rounded-lg border bg-surface p-6">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleGoogle()}
-              className="mb-4 flex w-full items-center justify-center gap-2.5 rounded-md border bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-surface-muted disabled:opacity-50"
-            >
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent/15 text-xs font-extrabold text-accent">
-                G
-              </span>
-              Continue with Google
-            </button>
-            <div className="mb-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-              <span className="h-px flex-1 bg-border" />
-              or with email
-              <span className="h-px flex-1 bg-border" />
-            </div>
-
-            <div className="flex rounded-md border bg-canvas p-0.5 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError(null);
-                }}
-                className={`flex-1 rounded px-3 py-1.5 ${
-                  mode === "login" ? "bg-surface text-ink shadow-sm" : "text-ink-muted"
-                }`}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("register");
-                  setError(null);
-                }}
-                className={`flex-1 rounded px-3 py-1.5 ${
-                  mode === "register" ? "bg-surface text-ink shadow-sm" : "text-ink-muted"
-                }`}
-              >
-                Create workspace
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-              {mode === "register" && (
-                <>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted">
-                      Full name
-                    </label>
-                    <input
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                      placeholder="Aarav Sharma"
-                    />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-ink-muted">
-                        Workspace name
-                      </label>
-                      <input
-                        required
-                        value={workspaceName}
-                        onChange={(e) => setWorkspaceName(e.target.value)}
-                        className="w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                        placeholder="Sharma Electronics"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-ink-muted">
-                        Workspace type
-                      </label>
-                      <select
-                        value={workspaceType}
-                        onChange={(e) =>
-                          setWorkspaceType(
-                            e.target.value as
-                              | "personal"
-                              | "creator"
-                              | "business"
-                              | "agency"
-                              | "enterprise"
-                          )
-                        }
-                        className="w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                      >
-                        <option value="personal">Personal</option>
-                        <option value="creator">Creator</option>
-                        <option value="business">Business</option>
-                        <option value="agency">Agency</option>
-                        <option value="enterprise">Enterprise</option>
-                      </select>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-ink-muted">Email</label>
+        <form onSubmit={handleSubmit} className="space-y-2.5 text-xs">
+          {mode === "register" && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                  placeholder="you@company.com"
+                  placeholder="Your name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"
+                />
+                <input
+                  type="text"
+                  placeholder="Shop / Business name"
+                  value={workspaceName}
+                  onChange={(e) => setWorkspaceName(e.target.value)}
+                  className="rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"
                 />
               </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-ink-muted">Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={mode === "register" ? 8 : 1}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                  placeholder={mode === "register" ? "Minimum 8 characters" : "Enter password"}
-                />
-              </div>
-
-              {error && (
-                <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              <select
+                aria-label="Workspace type"
+                value={workspaceType}
+                onChange={(e) =>
+                  setWorkspaceType(
+                    e.target.value as
+                      | "personal"
+                      | "creator"
+                      | "business"
+                      | "agency"
+                      | "enterprise"
+                  )
+                }
+                className="w-full rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 text-[#241916] outline-none focus:border-[#973311]"
               >
-                {submitting
-                  ? "Working..."
-                  : mode === "login"
-                    ? "Sign in"
-                    : "Create isolated workspace"}
-              </button>
-            </form>
-          </div>
+                <option value="business">Business / Store / E-commerce</option>
+                <option value="creator">Creator / Agency</option>
+                <option value="personal">Personal / Student</option>
+              </select>
+            </>
+          )}
+          <input
+            type="email"
+            required
+            placeholder="you@business.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            placeholder="Password (min 8 chars)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"
+          />
+
+          {error && (
+            <p className="rounded-lg border border-[#BA1A1A]/30 bg-[#FFDAD6]/70 px-3 py-2 text-[11px] font-medium text-[#93000A]">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#973311] px-4 py-2.5 text-xs font-bold text-[#FFF8F6] transition hover:bg-[#B84A27] disabled:opacity-50"
+          >
+            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {mode === "register" ? "Create my workspace" : "Sign in"}
+          </button>
+        </form>
+
+        <div className="mt-4 flex items-center justify-between border-t border-dashed border-[#E7D8CF] pt-3 text-[11px] text-[#57423C]">
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#0E7C90]" /> Isolated workspace DB
+          </span>
+          <Link
+            href="/studio"
+            className="inline-flex items-center gap-1 font-bold text-[#973311] hover:underline"
+          >
+            Try Studio <ArrowRight className="h-3 w-3" />
+          </Link>
         </div>
       </main>
     </div>
