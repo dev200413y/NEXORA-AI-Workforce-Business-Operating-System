@@ -1,41 +1,8 @@
 import type { Metadata } from "next";
-import {
-  Bricolage_Grotesque,
-  Gelasio,
-  Noto_Sans_Devanagari,
-  PT_Sans,
-  Red_Hat_Mono,
-} from "next/font/google";
 import "@/app/globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-provider";
 import { LiveAssistantProvider } from "@/components/live-assistant-provider";
-
-const gelasio = Gelasio({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-gelasio",
-});
-const ptSans = PT_Sans({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-pt-sans",
-});
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-bricolage",
-});
-const devanagari = Noto_Sans_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-devanagari",
-});
-const redHatMono = Red_Hat_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-red-hat-mono",
-});
 
 export const metadata: Metadata = {
   title: "NEXORA — Say it once, watch it get done",
@@ -44,11 +11,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`dark ${bricolage.variable} ${devanagari.variable} ${gelasio.variable} ${ptSans.variable} ${redHatMono.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Gelasio:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=PT+Sans:wght@400;700&family=Red+Hat+Mono:wght@400;500;600&display=swap"
+        />
+      </head>
       <body className="min-h-screen antialiased">
         <ThemeProvider>
           <AuthProvider>

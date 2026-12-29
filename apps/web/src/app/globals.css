@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 :root {
+  /* Runtime font stacks (no build-time Google Fonts download dependency) */
+  --font-bricolage: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-gelasio: "Gelasio", Georgia, serif;
+  --font-pt-sans: "PT Sans", system-ui, sans-serif;
+  --font-red-hat-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, monospace;
+
   /* Complete Light Theme */
   --nx-canvas: 248 250 252;        /* #F8FAFC */
   --nx-surface: 255 255 255;       /* #FFFFFF */
