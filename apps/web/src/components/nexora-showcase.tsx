@@ -9,13 +9,11 @@ import {
   CheckCircle2,
   FileText,
   Layers,
-  Menu,
   Mic,
   ShieldCheck,
   Sparkles,
   Store,
   Users,
-  X,
 } from "lucide-react";
 
 const STORY_STEPS = [
@@ -105,7 +103,6 @@ const ECOSYSTEM = [
 export function NexoraShowcase() {
   const [scrollPct, setScrollPct] = useState(0);
   const [isDarkNav, setIsDarkNav] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [activeLang, setActiveLang] = useState(LANG_EXAMPLES[0]);
 
@@ -185,65 +182,12 @@ export function NexoraShowcase() {
             </span>
           </a>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium md:flex">
-            <a href="#story" className="opacity-80 transition hover:opacity-100">
-              How it works
-            </a>
-            <a href="#languages" className="opacity-80 transition hover:opacity-100">
-              Languages
-            </a>
-            <a href="#platform" className="opacity-80 transition hover:opacity-100">
-              Platform
-            </a>
-            <Link
-              href="/store/kaveri-retail-demo"
-              className="opacity-80 transition hover:opacity-100"
-            >
-              Live Shop
-            </Link>
-          </nav>
-
-          <div className="hidden items-center gap-3 md:flex">
-            <Link
-              href="/integrations"
-              className="text-sm font-medium opacity-75 transition hover:opacity-100"
-            >
-              Connectors
-            </Link>
-            <Link
-              href="/vyapar"
-              className="text-sm font-medium opacity-75 transition hover:opacity-100"
-            >
-              Admin Access
-            </Link>
-            <Link
-              href="/knowledge"
-              className="text-sm font-medium opacity-75 transition hover:opacity-100"
-            >
-              Knowledge
-            </Link>
-            <Link
-              href="/reel"
-              className="text-sm font-medium text-[#D94E2A] transition hover:opacity-80"
-            >
-              Watch Reel
-            </Link>
-            <Link
-              href="/studio"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#D94E2A] px-5 py-2 text-sm font-bold text-white shadow-[0_8px_22px_-8px_rgba(217,78,42,0.75)] transition hover:-translate-y-0.5 hover:bg-[#C2411F]"
-            >
-              Open Studio <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label="Toggle navigation"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl md:hidden"
+          <Link
+            href="/studio"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#D94E2A] px-5 py-2 text-sm font-bold text-white shadow-[0_8px_22px_-8px_rgba(217,78,42,0.75)] transition hover:-translate-y-0.5 hover:bg-[#C2411F]"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+            Open Studio <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         {/* Hairline Scroll Progress Bar */}
@@ -253,43 +197,6 @@ export function NexoraShowcase() {
             style={{ transform: `scaleX(${scrollPct})` }}
           />
         </div>
-
-        {/* Mobile Dropdown Drawer */}
-        {mobileMenuOpen && (
-          <div
-            className={`border-t px-5 py-4 md:hidden ${
-              isDarkNav
-                ? "border-white/10 bg-[#0F1117]/95 text-white"
-                : "border-[#E9DCD5] bg-[#FBF7F4]/95 text-[#1D1614]"
-            }`}
-          >
-            <div className="flex flex-col divide-y divide-current/10 text-lg font-semibold">
-              <a href="#story" onClick={() => setMobileMenuOpen(false)} className="py-3">
-                How it works
-              </a>
-              <a href="#languages" onClick={() => setMobileMenuOpen(false)} className="py-3">
-                Languages
-              </a>
-              <a href="#platform" onClick={() => setMobileMenuOpen(false)} className="py-3">
-                Platform
-              </a>
-              <Link
-                href="/store/kaveri-retail-demo"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-3"
-              >
-                Live Shop Demo
-              </Link>
-              <Link
-                href="/studio"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mt-3 flex items-center justify-center gap-2 rounded-full bg-[#D94E2A] py-3 text-base font-bold text-white"
-              >
-                Launch Voice Studio <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* SECTION 1: HERO (Light Warm Porcelain) */}
