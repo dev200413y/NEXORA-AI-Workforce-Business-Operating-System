@@ -33,7 +33,11 @@ import {
 import { StudioStoreArtifact } from "@/components/studio-store-artifact";
 import type { OrbState } from "@/components/voice-orb";
 import { apiRequest, ApiError, getStoredToken } from "@/lib/api";
-import { createCalendarReminder, getGoogleAccessToken } from "@/lib/google-workspace";
+import {
+  createCalendarReminder,
+  getGoogleAccessToken,
+  sendGmailMessage,
+} from "@/lib/google-workspace";
 import type {
   StoreConfigData,
   StudioExtractResponse,
@@ -654,9 +658,12 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         }
       }
 
-      // Hands-free Voice -> Auto-create Google Calendar event when Google is already connected!
+      // Hands-free Voice -> Auto-create Google Calendar event (+ self-email copy if asked!)
       // Skip pure "call me" requests so they don't pollute Google Calendar.
       const isPureCallDraft = /phone call|call reminder|call to /i.test(draft?.title || "");
+      const wantsSelfMailToo = /mail me|my email|meri email|email me|mujhe mail|mujhe email/i.test(
+        data.transcript
+      );
       const wantsCalendar =
         draft &&
         draft.task_type !== "gmail_draft" &&
@@ -670,13 +677,26 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
           dueLabel: draft.due_label || "Today",
           description: `Voice reminder (${draft.priority})`,
         })
-          .then((calRes) => {
-            const doneMsg = `Done! "${draft.title}" (${draft.due_label}) aapke Google Calendar mein add ho gaya!`;
+          .then(async (calRes) => {
+            let extra = "";
+            if (wantsSelfMailToo && user?.email && !activeWorkspace?.is_demo) {
+              try {
+                await sendGmailMessage({
+                  toEmail: user.email,
+                  subject: `NEXORA Reminder: ${draft.title}`,
+                  body: `Scheduled via NEXORA Voice Studio:\n\n${draft.title}\nWhen: ${draft.due_label}\nCalendar: ${calRes.html_link || "https://calendar.google.com"}`,
+                });
+                extra = ` Email copy bhi ${user.email} par bhej di!`;
+              } catch {
+                // Keep Calendar success clean if Gmail send fails/scope missing
+              }
+            }
+            const doneMsg = `Done! "${draft.title}" (${draft.due_label}) aapke Google Calendar mein add ho gaya!${extra}`;
             setLastArtifact((prev) =>
               prev && prev.id === uid
                 ? {
                     ...prev,
-                    badge: "Google Calendar · Added",
+                    badge: extra ? "Calendar + Gmail · Done" : "Google Calendar · Added",
                     sourceLabel: "Open Calendar",
                     sourceUrl: calRes.html_link || "https://calendar.google.com",
                     replyText: doneMsg,
@@ -686,7 +706,37 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
             speakReply(doneMsg, data.detected_language);
           })
           .catch(() => {
-            // Token expired or API error — speak normal reply so user sees fallback button.
+            speakReply(data.spoken_confirmation, data.detected_language);
+          });
+        return;
+      }
+
+      // Hands-free Voice -> Auto-send Gmail ONLY to the signed-in user's OWN email address
+      // (third-party recipients stay human-gated behind the "Send via Gmail" button!).
+      if (
+        draft &&
+        draft.task_type === "gmail_draft" &&
+        wantsSelfMailToo &&
+        user?.email &&
+        !activeWorkspace?.is_demo &&
+        getGoogleAccessToken()
+      ) {
+        const toAddr = user.email;
+        void sendGmailMessage({
+          toEmail: toAddr,
+          subject: draft.email_subject || draft.title,
+          body: draft.email_body || draft.title,
+        })
+          .then(() => {
+            const doneMsg = `Sent! Email "${draft.email_subject || draft.title}" aapki email (${toAddr}) par bhej diya gaya!`;
+            setLastArtifact((prev) =>
+              prev && prev.id === uid
+                ? { ...prev, badge: "Gmail · Sent", replyText: doneMsg }
+                : prev
+            );
+            speakReply(doneMsg, data.detected_language);
+          })
+          .catch(() => {
             speakReply(data.spoken_confirmation, data.detected_language);
           });
         return;
@@ -694,7 +744,15 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
 
       speakReply(data.spoken_confirmation, data.detected_language);
     },
-    [attachVisualMode, overlaySize, recordTurn, router, speakReply]
+    [
+      activeWorkspace?.is_demo,
+      attachVisualMode,
+      overlaySize,
+      recordTurn,
+      router,
+      speakReply,
+      user?.email,
+    ]
   );
 
   const sendLiveTurn = useCallback(

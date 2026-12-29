@@ -1449,7 +1449,6 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
     # 3. External productivity apps & popular sites (X, LeetCode, Drive, YouTube, Maps...)
     ext_map = [
         (("google drive", "drive"), "Google Drive", "https://drive.google.com"),
-        (("calendar", "google calendar"), "Google Calendar", "https://calendar.google.com"),
         (("google maps", "maps"), "Google Maps", "https://www.google.com/maps"),
         (("youtube",), "YouTube", "https://www.youtube.com"),
         (("leetcode", "leet code"), "LeetCode", "https://leetcode.com/problemset/"),
@@ -1460,6 +1459,14 @@ def _detect_open_action(prompt: str, workspace_slug: str) -> dict[str, Any] | No
         (("chatgpt",), "ChatGPT", "https://chatgpt.com"),
         (("twitter",), "X", "https://x.com"),
     ]
+    # Only open the raw Calendar website when explicitly asked to "open calendar" / "calendar khol"
+    if any(
+        p in low
+        for p in ("open calendar", "open google calendar", "calendar khol", "कैलेंडर खोल")
+    ):
+        ext_map.append(
+            (("calendar", "google calendar"), "Google Calendar", "https://calendar.google.com")
+        )
     if re.search(r"\bx\b", low) and any(
         v in low for v in ("open", "khol", "kholo", "khole", "chalao", "launch", "go to")
     ):
@@ -1802,7 +1809,8 @@ def _create_product_from_voice(
 
 
 _PHONE_CALL_RE = re.compile(
-    r"(?:\b(call me|ring me|phone me|mujhe call|call kar|phone kar|call lagao|call karke)\b"
+    r"(?:\b(call me|ring me|phone me|mujhe call|call kar|phone kar|call lagao|call karke|"
+    r"schedule a call|call on my number|call on|call at|call my)\b"
     r"|call\s*(?:कर|लगा|करो|कीजिए|सकते)"
     r"|phone\s*(?:कर|लगा|करो)"
     r"|कॉल\s*कर|फोन\s*कर|मुझे\s*कॉल)",
