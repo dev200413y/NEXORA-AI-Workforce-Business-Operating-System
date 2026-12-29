@@ -264,12 +264,6 @@ export default function NexoraStudioPage() {
               </span>
             </button>
             <Link
-              href="/vyapar"
-              className="hidden items-center gap-1 rounded-full border border-[#D4E6EE] bg-[#F2FAFD] px-3 py-1.5 text-[#0E7C90] transition hover:bg-[#E1F3FF] sm:inline-flex"
-            >
-              Admin <ArrowUpRight className="h-3 w-3" />
-            </Link>
-            <Link
               href={shopHref}
               className="hidden items-center gap-1 rounded-full border border-[#E8D5CD] bg-[#FFF4EF] px-3 py-1.5 text-[#973311] transition hover:bg-[#FFE9E0] md:inline-flex"
             >
@@ -277,7 +271,7 @@ export default function NexoraStudioPage() {
             </Link>
             <Link
               href="/overview"
-              className="hidden items-center gap-1 rounded-full border border-[#E3CFC4] bg-white px-3 py-1.5 text-[#241916] transition hover:bg-[#FFF1ED] lg:inline-flex"
+              className="hidden items-center gap-1 rounded-full border border-[#E3CFC4] bg-white px-3 py-1.5 text-[#241916] transition hover:bg-[#FFF1ED] sm:inline-flex"
             >
               Workspace <ArrowUpRight className="h-3 w-3" />
             </Link>
