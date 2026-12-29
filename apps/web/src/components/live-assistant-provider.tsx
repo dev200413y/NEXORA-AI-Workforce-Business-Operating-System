@@ -654,11 +654,14 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         }
       }
 
-      // Hands-free Voice -> Auto-create Google Calendar event when user already connected Google!
+      // Hands-free Voice -> Auto-create Google Calendar event when Google is already connected!
+      // Wait for Calendar API first so we speak the real confirmation instead of "click the button".
       const wantsCalendar =
         draft &&
         draft.task_type !== "gmail_draft" &&
-        /calendar|meeting|appointment|schedule|कैलेंडर|मीटिंग/i.test(data.transcript);
+        /calendar|meeting|appointment|schedule|remind|reminder|कैलेंडर|मीटिंग|रिमाइंडर|याद/i.test(
+          `${data.transcript} ${draft.title}`
+        );
       if (wantsCalendar && draft && getGoogleAccessToken()) {
         void createCalendarReminder({
           summary: draft.title,
@@ -666,6 +669,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
           description: `Voice reminder (${draft.priority})`,
         })
           .then((calRes) => {
+            const doneMsg = `Done! "${draft.title}" (${draft.due_label}) aapke Google Calendar mein add ho gaya!`;
             setLastArtifact((prev) =>
               prev && prev.id === uid
                 ? {
@@ -673,15 +677,17 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
                     badge: "Google Calendar · Added",
                     sourceLabel: "Open Calendar",
                     sourceUrl: calRes.html_link || "https://calendar.google.com",
-                    replyText: `Added "${draft.title}" (${draft.due_label}) directly to your Google Calendar!`,
+                    replyText: doneMsg,
                   }
                 : prev
             );
-            speakReply(`Added ${draft.title} to your Google Calendar!`, data.detected_language);
+            speakReply(doneMsg, data.detected_language);
           })
           .catch(() => {
-            // Fall back cleanly to the visible "Add to Google Calendar" button on screen.
+            // Token expired or API error — speak normal reply so user sees fallback button.
+            speakReply(data.spoken_confirmation, data.detected_language);
           });
+        return;
       }
 
       speakReply(data.spoken_confirmation, data.detected_language);
