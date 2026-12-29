@@ -623,8 +623,15 @@ def trigger_samvaad_outbound_call(
         actor_user_id=ctx.user.id,
         event_type="samvaad.outbound_call_initiated",
         entity_type="phone_call",
-        entity_id=str(data.get("id") or data.get("call_id") or to_number),
-        metadata={"to_number": to_number, "from_number": s.samvaad_phone_number},
+        entity_id=to_number,
+        metadata={
+            "to_number": to_number,
+            "from_number": s.samvaad_phone_number,
+            "reminder_text": clean_text,
+            "due_label": due_label,
+            "workspace_name": ctx.workspace.name,
+            "call_id": str(data.get("id") or data.get("call_id") or ""),
+        },
     )
     db.commit()
     return {
@@ -651,3 +658,86 @@ def samvaad_outbound_call_me(
         ctx=ctx,
         db=db,
     )
+
+
+def _lookup_call_context(phone: str, db: Session) -> dict[str, Any]:
+    from app.models.governance import AuditLog
+
+    digits = re.sub(r"\D", "", phone or "")
+    tail = digits[-10:] if len(digits) >= 10 else digits
+    rows = list(
+        db.scalars(
+            select(AuditLog)
+            .where(AuditLog.event_type == "samvaad.outbound_call_initiated")
+            .order_by(AuditLog.created_at.desc())
+            .limit(25)
+        )
+    )
+    matched: AuditLog | None = None
+    for row in rows:
+        meta = row.metadata_json or {}
+        to_digits = re.sub(r"\D", "", str(meta.get("to_number") or row.entity_id or ""))
+        if tail and to_digits.endswith(tail):
+            matched = row
+            break
+    if not matched and rows:
+        matched = rows[0]
+
+    if not matched:
+        return {
+            "ok": True,
+            "has_reminder": False,
+            "reminder_text": "",
+            "due_label": "",
+            "workspace_name": "NEXORA",
+            "greeting": "Namaste! NEXORA Voice Assistant bol raha hoon. Bataiye kaise help karoon?",
+        }
+
+    meta = matched.metadata_json or {}
+    reminder = str(meta.get("reminder_text") or "").strip()
+    due = str(meta.get("due_label") or "").strip()
+    ws_name = str(meta.get("workspace_name") or "NEXORA").strip()
+    due_part = f" ({due})" if due else ""
+    greeting = (
+        f"Namaste! {ws_name} se aapka NEXORA reminder call hai: {reminder}{due_part}. "
+        "Kya main ise complete mark kar doon ya koi aur reminder set karoon?"
+        if reminder
+        else f"Namaste! {ws_name} se NEXORA bol raha hoon. Bataiye kaise madad karoon?"
+    )
+    return {
+        "ok": True,
+        "has_reminder": bool(reminder),
+        "reminder_text": reminder,
+        "due_label": due,
+        "workspace_name": ws_name,
+        "greeting": greeting,
+    }
+
+
+@router.get("/samvaad/call-context")
+def samvaad_call_context_get(
+    phone: str = "",
+    x_nexora_webhook_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Sarvam Samvaad On-Start Hook (GET): return exact reminder text before agent speaks."""
+    _verify_webhook_key(x_nexora_webhook_key)
+    return _lookup_call_context(phone, db)
+
+
+class SamvaadCallContextIn(BaseModel):
+    phone: str = ""
+    user_phone_number: str = ""
+    caller_phone: str = ""
+
+
+@router.post("/samvaad/call-context")
+def samvaad_call_context_post(
+    payload: SamvaadCallContextIn,
+    x_nexora_webhook_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Sarvam Samvaad On-Start Hook (POST): return exact reminder text before agent speaks."""
+    _verify_webhook_key(x_nexora_webhook_key)
+    num = payload.user_phone_number or payload.phone or payload.caller_phone
+    return _lookup_call_context(num, db)

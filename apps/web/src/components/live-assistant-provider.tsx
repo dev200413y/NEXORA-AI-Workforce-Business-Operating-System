@@ -655,10 +655,12 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
       }
 
       // Hands-free Voice -> Auto-create Google Calendar event when Google is already connected!
-      // Wait for Calendar API first so we speak the real confirmation instead of "click the button".
+      // Skip pure "call me" requests so they don't pollute Google Calendar.
+      const isPureCallDraft = /phone call|call reminder|call to /i.test(draft?.title || "");
       const wantsCalendar =
         draft &&
         draft.task_type !== "gmail_draft" &&
+        !isPureCallDraft &&
         /calendar|meeting|appointment|schedule|remind|reminder|कैलेंडर|मीटिंग|रिमाइंडर|याद/i.test(
           `${data.transcript} ${draft.title}`
         );
