@@ -197,6 +197,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   const activeBillRef = useRef<StudioBillData | null>(null);
   const pendingPhotoQRef = useRef("");
   const startListeningRef = useRef<() => Promise<void>>(async () => {});
+  const openPipRef = useRef<(silent?: boolean) => Promise<void>>(async () => {});
   const pipWinRef = useRef<Window | null>(null);
   const [pipOpen, setPipOpen] = useState(false);
 
@@ -893,7 +894,14 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
       setMuted(false);
       mutedRef.current = false;
       if (mode !== "voice") {
-        await attachVisualMode(mode);
+        // Trigger OS-level Always-on-Top PiP right inside the user click gesture (Zoom/WhatsApp style!)
+        if (mode === "screen") void openPipRef.current(true);
+        const ok = await attachVisualMode(mode);
+        if (!ok && mode === "screen" && pipWinRef.current && !pipWinRef.current.closed) {
+          pipWinRef.current.close();
+          pipWinRef.current = null;
+          setPipOpen(false);
+        }
       }
       await startListening();
     },
@@ -908,8 +916,14 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         await startCall(mode);
         return;
       }
+      if (mode === "screen") void openPipRef.current(true);
       const ok = await attachVisualMode(mode);
       if (ok && overlaySize === "pill") setOverlaySize("pip");
+      if (!ok && mode === "screen" && pipWinRef.current && !pipWinRef.current.closed) {
+        pipWinRef.current.close();
+        pipWinRef.current = null;
+        setPipOpen(false);
+      }
     },
     [attachVisualMode, overlaySize, startCall]
   );
@@ -933,8 +947,8 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
     setOrbState("idle");
   }, [stopAudioLoop, stopPlayback, stopVisualStream]);
 
-  // OS-level Always-On-Top Floating Window (Chrome/Edge Document PiP API) — stays OVER LeetCode, X, Gmail!
-  const openAlwaysOnTopPip = async () => {
+  // OS-level Always-On-Top Floating Window (Chrome/Edge Document PiP API) — floats OVER LeetCode, Zoom, X, Gmail!
+  const openAlwaysOnTopPip = async (silent = false) => {
     const docPip = (
       window as unknown as {
         documentPictureInPicture?: {
@@ -943,7 +957,11 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
       }
     ).documentPictureInPicture;
     if (!docPip) {
-      setError("Float-on-top window requires Chrome or Edge desktop — in-tab glass overlay stays active.");
+      if (!silent) {
+        setError(
+          "Float-on-top window requires Chrome or Edge desktop — in-tab glass overlay stays active."
+        );
+      }
       return;
     }
     try {
@@ -951,7 +969,7 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         pipWinRef.current.focus();
         return;
       }
-      const win = await docPip.requestWindow({ width: 330, height: 240 });
+      const win = await docPip.requestWindow({ width: 360, height: 340 });
       pipWinRef.current = win;
       setPipOpen(true);
       win.document.title = "NEXORA Live";
@@ -986,9 +1004,10 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         setPipOpen(false);
       });
     } catch {
-      setError("Could not open float-on-top window.");
+      if (!silent) setError("Could not open float-on-top window.");
     }
   };
+  openPipRef.current = openAlwaysOnTopPip;
 
   // Keep OS-level PiP mini-window synced live with state & replies!
   useEffect(() => {
@@ -1030,9 +1049,30 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         rp.appendChild(dt);
       }
       if (lastArtifact.codeBlock) {
+        const bar = win.document.createElement("div");
+        bar.style.cssText =
+          "display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding:4px 8px;border-radius:8px 8px 0 0;background:#161b26;font-size:10px;font-weight:700;color:#6ee7b7;";
+        const lbl = win.document.createElement("span");
+        lbl.textContent = "Code Solution";
+        const copyBtn = win.document.createElement("button");
+        copyBtn.textContent = "Copy";
+        copyBtn.style.cssText =
+          "border:0;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700;background:rgba(255,255,255,0.16);color:#fff;cursor:pointer;";
+        const codeText = lastArtifact.codeBlock;
+        copyBtn.addEventListener("click", () => {
+          void win.navigator.clipboard?.writeText(codeText).then(() => {
+            copyBtn.textContent = "Copied!";
+            win.setTimeout(() => {
+              copyBtn.textContent = "Copy";
+            }, 1400);
+          });
+        });
+        bar.appendChild(lbl);
+        bar.appendChild(copyBtn);
+        rp.appendChild(bar);
         const pre = win.document.createElement("pre");
         pre.style.cssText =
-          "margin-top:6px;padding:8px;border-radius:8px;background:#0b0f17;color:#a7f3d0;font-size:10px;overflow:auto;max-height:160px;white-space:pre;";
+          "margin:0;padding:8px;border-radius:0 0 8px 8px;background:#0b0f17;color:#a7f3d0;font-size:10px;overflow:auto;max-height:175px;white-space:pre;";
         pre.textContent = lastArtifact.codeBlock;
         rp.appendChild(pre);
       }
