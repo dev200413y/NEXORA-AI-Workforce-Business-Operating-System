@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileUp,
   Globe2,
+  History,
   ImagePlus,
   ListChecks,
   Mic,
@@ -20,6 +21,7 @@ import {
   Receipt,
   Sparkles,
   Store,
+  Trash2,
   Video,
   Volume2,
   VolumeX,
@@ -84,6 +86,8 @@ export default function NexoraStudioPage() {
     heardSpeech,
     selectedLang,
     lastArtifact,
+    savedHistory,
+    historyLoading,
     error,
     analyzing,
     setSelectedLang,
@@ -95,12 +99,16 @@ export default function NexoraStudioPage() {
     runVoicePrompt,
     analyzeImageFile,
     uploadKnowledgeDoc,
+    refreshHistory,
+    clearHistory,
+    replayText,
     openPopOut,
     clearError,
   } = useLiveAssistant();
 
   const [tasks, setTasks] = useState<ActionTask[]>([]);
   const [tasksDrawerOpen, setTasksDrawerOpen] = useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const imgInputRef = useRef<HTMLInputElement | null>(null);
@@ -252,6 +260,22 @@ export default function NexoraStudioPage() {
                 <Volume2 className="h-3.5 w-3.5 text-[#0E7C90]" />
               ) : (
                 <VolumeX className="h-3.5 w-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryDrawerOpen(true);
+                void refreshHistory();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E3CFC4] bg-white px-3 py-1.5 text-[#241916] transition hover:bg-[#FFF1ED]"
+            >
+              <History className="h-3.5 w-3.5 text-[#0E7C90]" />
+              <span className="hidden sm:inline">History</span>
+              {savedHistory.length > 0 && (
+                <span className="rounded-full bg-[#E6F4FA] px-1.5 py-0.2 text-[10px] text-[#0E7C90] tabular-nums">
+                  {savedHistory.length}
+                </span>
               )}
             </button>
             <button
@@ -548,6 +572,119 @@ export default function NexoraStudioPage() {
           </p>
         </footer>
       </main>
+
+      {/* Slide-over Conversation History Drawer */}
+      {historyDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#141110]/35 backdrop-blur-[2px]">
+          <div className="flex h-full w-full max-w-sm flex-col border-l border-[#DEC0B8] bg-[#FFF8F6] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#DEC0B8] px-4 py-3.5">
+              <div>
+                <h2
+                  className="text-base font-bold text-[#141110]"
+                  style={{ fontFamily: "var(--font-bricolage), sans-serif" }}
+                >
+                  History ({savedHistory.length})
+                </h2>
+                <p className="text-[11px] text-[#6F5A53]">
+                  {activeWorkspace?.is_demo
+                    ? "Sign in to sync chats across sessions"
+                    : `Private to ${user?.email || "your account"}`}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {savedHistory.length > 0 && !activeWorkspace?.is_demo && (
+                  <button
+                    type="button"
+                    onClick={() => void clearHistory()}
+                    title="Clear history"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#93000A] hover:bg-[#FFDAD6]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setHistoryDrawerOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#57423C]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 divide-y divide-[#F0DCD6] overflow-y-auto px-4">
+              {activeWorkspace?.is_demo ? (
+                <div className="space-y-3 py-12 text-center">
+                  <p className="text-xs leading-relaxed text-[#6F5A53]">
+                    Guest mode doesn&apos;t save chat history permanently. Sign in with Google to
+                    keep all your voice, camera &amp; screen chats.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryDrawerOpen(false);
+                      setShowLoginModal(true);
+                    }}
+                    className="rounded-full bg-[#141110] px-4 py-2 text-xs font-bold text-white hover:bg-[#2F2623]"
+                  >
+                    Sign in with Google
+                  </button>
+                </div>
+              ) : historyLoading && savedHistory.length === 0 ? (
+                <p className="py-12 text-center text-xs text-[#8B716A]">Loading your history…</p>
+              ) : savedHistory.length === 0 ? (
+                <p className="py-12 text-center text-xs text-[#8B716A]">
+                  No past conversations yet — start talking and they&apos;ll appear here!
+                </p>
+              ) : (
+                savedHistory.map((h) => (
+                  <div key={h.id} className="space-y-1.5 py-3 text-xs">
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#8B716A]">
+                      <span className="rounded-full bg-[#FFF0E9] px-2 py-0.5 font-bold text-[#973311]">
+                        {h.direction === "studio_video"
+                          ? "Video / Screen"
+                          : h.direction === "studio_text"
+                            ? "Text"
+                            : "Voice"}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {h.created_at && <span>{formatRelativeTime(h.created_at)}</span>}
+                        {h.reply_text && (
+                          <button
+                            type="button"
+                            onClick={() => replayText(h.reply_text, h.language_code)}
+                            title="Play reply"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0E7C90] hover:bg-[#E6F4FA]"
+                          >
+                            <Volume2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {h.transcript && (
+                      <p className="font-bold text-[#241916]">You: &ldquo;{h.transcript}&rdquo;</p>
+                    )}
+                    {h.reply_text && (
+                      <p className="leading-relaxed text-[#57423C]">{h.reply_text}</p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="flex items-center justify-between border-t border-[#DEC0B8] bg-white px-4 py-3 text-xs font-bold">
+              <Link href="/ask" className="text-[#973311] hover:underline">
+                Open full Chat view →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setHistoryDrawerOpen(false)}
+                className="text-[#6F5A53] hover:text-[#141110]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Slide-over Tasks Drawer */}
       {tasksDrawerOpen && (

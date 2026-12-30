@@ -17,6 +17,7 @@ import {
   Receipt,
   Sparkles,
   Store,
+  Trash2,
   Video,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
@@ -60,6 +61,7 @@ export default function AskNexoraPage() {
     heardSpeech,
     selectedLang,
     lastArtifact,
+    savedHistory,
     error,
     analyzing,
     setSelectedLang,
@@ -70,6 +72,7 @@ export default function AskNexoraPage() {
     runVoicePrompt,
     analyzeImageFile,
     uploadKnowledgeDoc,
+    clearHistory,
     clearError,
   } = useLiveAssistant();
 
@@ -90,11 +93,40 @@ export default function AskNexoraPage() {
   const imgRef = useRef<HTMLInputElement | null>(null);
   const docRef = useRef<HTMLInputElement | null>(null);
   const lastSeenIdRef = useRef<string | null>(null);
+  const hydratedRef = useRef(false);
+
+  // Hydrate full conversation thread from saved DB history on login/load (like ChatGPT/Claude!)
+  React.useEffect(() => {
+    if (hydratedRef.current || savedHistory.length === 0) return;
+    hydratedRef.current = true;
+    const ordered = [...savedHistory].slice(0, 30).reverse();
+    const loaded: typeof messages = [];
+    for (const h of ordered) {
+      if (h.transcript) {
+        loaded.push({ id: `hu-${h.id}`, role: "user", text: h.transcript });
+      }
+      if (h.reply_text) {
+        loaded.push({
+          id: `ha-${h.id}`,
+          role: "assistant",
+          text: h.reply_text,
+          badge:
+            h.direction === "studio_video"
+              ? "Saved · Video"
+              : h.direction === "studio_text"
+                ? "Saved · Chat"
+                : "Saved · Voice",
+        });
+      }
+    }
+    setMessages(loaded);
+  }, [savedHistory]);
 
   // Keep local chat thread synced with live voice / camera / screen turns!
   React.useEffect(() => {
     if (!lastArtifact || lastArtifact.id === lastSeenIdRef.current) return;
     lastSeenIdRef.current = lastArtifact.id;
+    hydratedRef.current = true;
     setMessages((prev) => [
       ...prev.slice(-30),
       { id: `u-${lastArtifact.id}`, role: "user", text: lastArtifact.userText || "Voice turn" },
@@ -193,6 +225,19 @@ export default function AskNexoraPage() {
           >
             My Shop <ArrowUpRight className="h-3 w-3" />
           </Link>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMessages([]);
+                hydratedRef.current = true;
+                void clearHistory();
+              }}
+              className="inline-flex items-center gap-1 rounded-full border bg-canvas px-3 py-1 text-xs font-semibold text-ink-muted hover:text-red-500"
+            >
+              <Trash2 className="h-3 w-3" /> Clear
+            </button>
+          )}
         </div>
       </div>
 

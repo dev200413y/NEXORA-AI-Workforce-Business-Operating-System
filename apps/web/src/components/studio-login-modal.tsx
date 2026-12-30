@@ -58,8 +58,12 @@ export function StudioLoginModal({
     setError(null);
     setGoogleNotice(null);
     try {
-      const idToken = await signInWithGoogleFirebase();
-      await firebaseLogin(idToken, workspaceName.trim() || undefined);
+      const grant = await signInWithGoogleFirebase(true);
+      await firebaseLogin(grant.idToken, workspaceName.trim() || undefined, {
+        email: grant.email,
+        accessToken: grant.accessToken,
+        scopes: grant.scopes,
+      });
       onAuthenticated();
       onClose();
     } catch (err) {

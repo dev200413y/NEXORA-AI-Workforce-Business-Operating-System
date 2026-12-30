@@ -108,6 +108,16 @@ export interface LiveArtifact {
   };
 }
 
+export interface StudioHistoryItem {
+  id: string;
+  direction: string;
+  language_code: string;
+  transcript: string;
+  reply_text: string;
+  model_id: string;
+  created_at: string | null;
+}
+
 interface LiveAssistantContextValue {
   liveActive: boolean;
   liveMode: LiveMode;
@@ -118,6 +128,8 @@ interface LiveAssistantContextValue {
   heardSpeech: boolean;
   selectedLang: { code: string; label: string };
   lastArtifact: LiveArtifact | null;
+  savedHistory: StudioHistoryItem[];
+  historyLoading: boolean;
   error: string | null;
   analyzing: boolean;
   guestTurnsUsed: number;
@@ -132,6 +144,9 @@ interface LiveAssistantContextValue {
   runVoicePrompt: (prompt: string) => Promise<void>;
   analyzeImageFile: (file: File, question?: string) => Promise<void>;
   uploadKnowledgeDoc: (file: File) => Promise<void>;
+  refreshHistory: () => Promise<void>;
+  clearHistory: () => Promise<void>;
+  replayText: (text: string, langCode?: string) => void;
   clearError: () => void;
   showOverlay: () => void;
   openPopOut: () => void;
@@ -164,6 +179,8 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
   const [audioLevel, setAudioLevel] = useState(0);
   const [heardSpeech, setHeardSpeech] = useState(false);
   const [lastArtifact, setLastArtifact] = useState<LiveArtifact | null>(null);
+  const [savedHistory, setSavedHistory] = useState<StudioHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [savingAction, setSavingAction] = useState(false);
@@ -330,17 +347,82 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
     return true;
   }, []);
 
-  const recordTurn = useCallback((art: LiveArtifact) => {
-    historyRef.current = [
-      ...historyRef.current.slice(-6),
-      { role: "user", content: art.userText },
-      { role: "assistant", content: art.replyText },
-    ];
-    setLastArtifact(art);
-    setOverlayVisible(true);
-    if (art.actionDraft) activeDraftRef.current = art.actionDraft;
-    if (art.bill?.mode === "draft") activeBillRef.current = art.bill.data;
-  }, []);
+  const refreshHistory = useCallback(async () => {
+    if (!user || !activeWorkspace || activeWorkspace.is_demo) {
+      setSavedHistory([]);
+      return;
+    }
+    setHistoryLoading(true);
+    try {
+      const res = await apiRequest<{ items: StudioHistoryItem[] }>(
+        "/api/v1/studio/history?limit=40"
+      );
+      const items = Array.isArray(res.items) ? res.items : [];
+      setSavedHistory(items);
+      // Seed conversational memory from the latest persisted turns (oldest -> newest)
+      if (historyRef.current.length === 0 && items.length > 0) {
+        const recent = [...items].slice(0, 4).reverse();
+        const seeded: Array<{ role: "user" | "assistant"; content: string }> = [];
+        for (const it of recent) {
+          if (it.transcript) seeded.push({ role: "user", content: it.transcript });
+          if (it.reply_text) seeded.push({ role: "assistant", content: it.reply_text });
+        }
+        historyRef.current = seeded.slice(-6);
+      }
+    } catch {
+      // Backend might be restarting or on older image without /history yet
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [activeWorkspace, user]);
+
+  useEffect(() => {
+    void refreshHistory();
+  }, [refreshHistory]);
+
+  const clearHistory = useCallback(async () => {
+    if (user && activeWorkspace && !activeWorkspace.is_demo) {
+      try {
+        await apiRequest("/api/v1/studio/history", { method: "DELETE" });
+      } catch {
+        // Ignore network errors while clearing local view
+      }
+    }
+    setSavedHistory([]);
+    historyRef.current = [];
+  }, [activeWorkspace, user]);
+
+  const recordTurn = useCallback(
+    (art: LiveArtifact) => {
+      historyRef.current = [
+        ...historyRef.current.slice(-6),
+        { role: "user", content: art.userText },
+        { role: "assistant", content: art.replyText },
+      ];
+      setLastArtifact(art);
+      setOverlayVisible(true);
+      if (user && activeWorkspace && !activeWorkspace.is_demo) {
+        setSavedHistory((prev) => [
+          {
+            id: art.id,
+            direction:
+              liveModeRef.current === "screen" || liveModeRef.current === "camera"
+                ? "studio_video"
+                : "studio_voice",
+            language_code: selectedLangRef.current.code,
+            transcript: art.userText || "",
+            reply_text: art.replyText || "",
+            model_id: art.model || "sarvam",
+            created_at: new Date().toISOString(),
+          },
+          ...prev.filter((p) => p.id !== art.id),
+        ].slice(0, 60));
+      }
+      if (art.actionDraft) activeDraftRef.current = art.actionDraft;
+      if (art.bill?.mode === "draft") activeBillRef.current = art.bill.data;
+    },
+    [activeWorkspace, user]
+  );
 
   const startBargeInWatch = useCallback(async () => {
     if (mutedRef.current || !liveActiveRef.current) return;
@@ -1450,6 +1532,8 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         heardSpeech,
         selectedLang,
         lastArtifact,
+        savedHistory,
+        historyLoading,
         error,
         analyzing,
         guestTurnsUsed,
@@ -1464,6 +1548,10 @@ export function LiveAssistantProvider({ children }: { children: React.ReactNode 
         runVoicePrompt,
         analyzeImageFile,
         uploadKnowledgeDoc,
+        refreshHistory,
+        clearHistory,
+        replayText: (text: string, langCode?: string) =>
+          speakReply(text, langCode || selectedLangRef.current.code),
         clearError: () => setError(null),
         showOverlay: () => setOverlayVisible(true),
         openPopOut: () => void openAlwaysOnTopPip(),

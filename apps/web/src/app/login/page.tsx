@@ -33,8 +33,12 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const idToken = await signInWithGoogleFirebase();
-      await firebaseLogin(idToken, workspaceName.trim() || undefined);
+      const grant = await signInWithGoogleFirebase(true);
+      await firebaseLogin(grant.idToken, workspaceName.trim() || undefined, {
+        email: grant.email,
+        accessToken: grant.accessToken,
+        scopes: grant.scopes,
+      });
       router.replace("/studio");
     } catch (err) {
       const msg =

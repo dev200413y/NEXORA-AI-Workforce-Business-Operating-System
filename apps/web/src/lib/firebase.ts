@@ -28,22 +28,52 @@ export function getFirebaseApp(): FirebaseApp {
   return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 }
 
-/**
- * Opens Google Sign-In popup via Firebase Auth and returns a cryptographically verifiable
- * Firebase ID token for the NEXORA FastAPI backend (`POST /api/v1/auth/firebase`).
- */
-export async function signInWithGoogleFirebase(): Promise<string> {
-  const app = getFirebaseApp();
-  const auth = getAuth(app);
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: "select_account" });
-  const cred = await signInWithPopup(auth, provider);
-  return cred.user.getIdToken(true);
+export const GOOGLE_WORKSPACE_SCOPES = [
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.compose",
+  "https://www.googleapis.com/auth/gmail.send",
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/spreadsheets",
+];
+
+export interface GoogleAuthGrant {
+  idToken: string;
+  accessToken: string | null;
+  email: string | null;
+  scopes: string[];
 }
 
 /**
- * Requests live Google Workspace scopes (Gmail, Calendar, Drive/Sheets) directly through
- * Google's OAuth consent popup via Firebase — zero server GOOGLE_CLIENT_SECRET needed!
+ * Single unified Google Sign-In popup via Firebase Auth: authenticates NEXORA AND requests
+ * Gmail/Calendar/Drive/Sheets scopes in one click so users don't have to sign in twice!
+ */
+export async function signInWithGoogleFirebase(
+  includeWorkspaceScopes = true
+): Promise<GoogleAuthGrant> {
+  const app = getFirebaseApp();
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  if (includeWorkspaceScopes) {
+    GOOGLE_WORKSPACE_SCOPES.forEach((sc) => provider.addScope(sc));
+  }
+  provider.setCustomParameters({ prompt: "select_account" });
+  const cred = await signInWithPopup(auth, provider);
+  const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+  const idToken = await cred.user.getIdToken(true);
+  const accessToken = oauthCred?.accessToken || null;
+  return {
+    idToken,
+    accessToken,
+    email: cred.user.email,
+    scopes: includeWorkspaceScopes && accessToken ? [...GOOGLE_WORKSPACE_SCOPES] : [],
+  };
+}
+
+/**
+ * Explicitly re-requests Google Workspace OAuth scopes (Gmail, Calendar, Drive/Sheets)
+ * when a token expired or the user clicks Reconnect inside Integrations.
  */
 export async function connectGoogleWorkspaceFirebase(): Promise<{
   email: string | null;
@@ -54,22 +84,18 @@ export async function connectGoogleWorkspaceFirebase(): Promise<{
   const app = getFirebaseApp();
   const auth = getAuth(app);
   const provider = new GoogleAuthProvider();
-  const scopes = [
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/gmail.compose",
-    "https://www.googleapis.com/auth/gmail.send",
-    "https://www.googleapis.com/auth/calendar.readonly",
-    "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/spreadsheets",
-  ];
-  scopes.forEach((sc) => provider.addScope(sc));
-  provider.setCustomParameters({ prompt: "consent" });
+  GOOGLE_WORKSPACE_SCOPES.forEach((sc) => provider.addScope(sc));
+  provider.setCustomParameters({ prompt: "select_account consent" });
   const cred = await signInWithPopup(auth, provider);
   const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
   if (!oauthCred?.accessToken) {
     throw new Error("Google did not return an OAuth token — please approve the scopes.");
   }
   const idToken = await cred.user.getIdToken(true);
-  return { email: cred.user.email, scopes, accessToken: oauthCred.accessToken, idToken };
+  return {
+    email: cred.user.email,
+    scopes: [...GOOGLE_WORKSPACE_SCOPES],
+    accessToken: oauthCred.accessToken,
+    idToken,
+  };
 }

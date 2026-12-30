@@ -14,7 +14,7 @@ import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.adapters.sarvam import SarvamLLMAdapter, SarvamSTTAdapter, SarvamTTSAdapter
@@ -2044,6 +2044,92 @@ def _dispatch_studio_turn(
     return extracted, mode, model_id
 
 
+def _save_studio_history(
+    db: Session,
+    *,
+    ctx: TenantContext,
+    direction: str,
+    language_code: str,
+    transcript: str,
+    reply_text: str,
+    model_id: str,
+) -> None:
+    """Persist conversation turns privately for signed-in users (never leak demo turns)."""
+    if ctx.workspace.is_demo or not (transcript.strip() or reply_text.strip()):
+        return
+    try:
+        db.add(
+            VoiceInteraction(
+                workspace_id=ctx.workspace.id,
+                user_id=ctx.user.id,
+                direction=direction,
+                language_code=(language_code or "unknown")[:24],
+                transcript=sanitize_untrusted_text(transcript)[:4000],
+                reply_text=sanitize_untrusted_text(reply_text)[:4000],
+                stt_model=(model_id or "sarvam")[:64],
+                status="verified",
+            )
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
+@router.get("/history")
+def list_studio_history(
+    limit: int = Query(default=40, ge=1, le=100),
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return private conversation history for the signed-in user in this workspace."""
+    if ctx.workspace.is_demo:
+        return {"items": [], "total": 0, "is_demo": True}
+    stmt = (
+        select(VoiceInteraction)
+        .where(
+            VoiceInteraction.workspace_id == ctx.workspace.id,
+            VoiceInteraction.user_id == ctx.user.id,
+        )
+        .order_by(VoiceInteraction.created_at.desc())
+        .limit(limit)
+    )
+    rows = list(db.scalars(stmt))
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "direction": r.direction,
+                "language_code": r.language_code,
+                "transcript": r.transcript,
+                "reply_text": r.reply_text,
+                "model_id": r.stt_model,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+        "total": len(rows),
+        "is_demo": False,
+    }
+
+
+@router.delete("/history")
+def clear_studio_history(
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Clear only the signed-in user's own conversation history in this workspace."""
+    if ctx.workspace.is_demo:
+        return {"ok": True, "deleted": 0}
+    res = db.execute(
+        delete(VoiceInteraction).where(
+            VoiceInteraction.workspace_id == ctx.workspace.id,
+            VoiceInteraction.user_id == ctx.user.id,
+        )
+    )
+    db.commit()
+    return {"ok": True, "deleted": int(getattr(res, "rowcount", 0) or 0)}
+
+
 @router.post("/extract", response_model=StudioExtractResponse)
 def extract_text_to_form(
     payload: StudioCaptureRequest,
@@ -2065,6 +2151,15 @@ def extract_text_to_form(
         db=db,
     )
     latency_ms = int((time.perf_counter() - started) * 1000)
+    _save_studio_history(
+        db,
+        ctx=ctx,
+        direction="studio_text",
+        language_code=payload.language_code,
+        transcript=payload.prompt.strip(),
+        reply_text=str(extracted.get("spoken_confirmation") or ""),
+        model_id=model_id,
+    )
     return StudioExtractResponse(
         transcript=payload.prompt.strip(),
         detected_language=payload.language_code,
@@ -2167,6 +2262,15 @@ async def extract_voice_to_form(
         db=db,
     )
     latency_ms = int((time.perf_counter() - started) * 1000)
+    _save_studio_history(
+        db,
+        ctx=ctx,
+        direction="studio_voice",
+        language_code=detected_lang,
+        transcript=transcript,
+        reply_text=str(extracted.get("spoken_confirmation") or ""),
+        model_id=model_id,
+    )
     return StudioExtractResponse(
         transcript=transcript,
         detected_language=detected_lang,
@@ -2478,6 +2582,15 @@ async def live_video_turn(
         metadata={"kind": kind_val, "latency_ms": latency_ms, "has_speech": bool(transcript)},
     )
     db.commit()
+    _save_studio_history(
+        db,
+        ctx=ctx,
+        direction="studio_video",
+        language_code=detected_lang,
+        transcript=transcript or (stt_warn or "Analyzed current screen"),
+        reply_text=summary,
+        model_id="gemma4",
+    )
 
     return {
         "transcript": transcript or (stt_warn or "Analyzed current screen"),

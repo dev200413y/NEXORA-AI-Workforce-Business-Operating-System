@@ -85,8 +85,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setGateBusy(true);
       setGateError(null);
       try {
-        const idToken = await signInWithGoogleFirebase();
-        await firebaseLogin(idToken);
+        const grant = await signInWithGoogleFirebase(true);
+        await firebaseLogin(grant.idToken, undefined, {
+          email: grant.email,
+          accessToken: grant.accessToken,
+          scopes: grant.scopes,
+        });
       } catch (err) {
         const msg =
           err instanceof ApiError

@@ -14,6 +14,48 @@ export interface ActionDraftShape {
   email_to: string;
   email_subject: string;
   email_body: string;
+  raw_prompt?: string;
+}
+
+/**
+ * Picks ONLY the relevant action UI for a draft so a pure Calendar reminder never shows a
+ * "Call me" box below it, and a "calendar pe nahi, mujhe call karo" request never shows
+ * "Add to Google Calendar".
+ */
+function classifyActionButtons(draft: ActionDraftShape): "gmail" | "call" | "calendar" | "both" {
+  if (draft.task_type === "gmail_draft") return "gmail";
+  const titleLow = (draft.title || "").toLowerCase();
+  const promptLow = (draft.raw_prompt || "").toLowerCase();
+  const combined = `${titleLow} ${promptLow}`;
+
+  const negatesCalendar =
+    /calendar\s*(?:pe|par|mein|me|on)?\s*(?:nahi|nhi|na|mat|don'?t|not)|not\s+(?:on|in)\s+(?:google\s*)?calendar|without\s+calendar|no\s+calendar|कैलेंडर\s*(?:पे|पर|में)?\s*नहीं/.test(
+      promptLow
+    );
+  const negatesCall =
+    /(?:call|phone|कॉल|फोन)\s*(?:nahi|nhi|mat|don'?t|not|नहीं)/.test(promptLow);
+
+  const isCallTitle =
+    /\b(phone call|call reminder|call to|call on|call me)\b/.test(titleLow);
+  const mentionsCall =
+    isCallTitle ||
+    /\b(call me|ring me|phone me|mujhe call|call kar|phone kar|call lagao|call karke|schedule a call|call on|call at)\b/.test(
+      promptLow
+    ) ||
+    /कॉल\s*कर|फोन\s*कर|मुझे\s*कॉल/.test(combined);
+
+  const mentionsCalendar =
+    !negatesCalendar &&
+    (/\b(google calendar|calendar|meeting|appointment|event|schedule|slot)\b/.test(combined) ||
+      /कैलेंडर|मीटिंग/.test(combined));
+
+  if (mentionsCall && !negatesCall && mentionsCalendar && !isCallTitle) {
+    return "both";
+  }
+  if (mentionsCall && !negatesCall) {
+    return "call";
+  }
+  return "calendar";
 }
 
 interface LiveActionButtonsProps {
@@ -29,12 +71,14 @@ export function LiveActionButtons({ draft, compact = false, onStatus }: LiveActi
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [calLink, setCalLink] = useState<string | null>(null);
+  const [showExtraCall, setShowExtraCall] = useState(false);
 
   useEffect(() => {
     setEmailTo(draft.email_to || "");
     setMsg(null);
     setErr(null);
     setCalLink(null);
+    setShowExtraCall(false);
   }, [draft.title, draft.email_to]);
 
   useEffect(() => {
@@ -51,7 +95,10 @@ export function LiveActionButtons({ draft, compact = false, onStatus }: LiveActi
     }
   }, [draft.contact_hint]);
 
-  const isGmail = draft.task_type === "gmail_draft";
+  const actionMode = classifyActionButtons(draft);
+  const showGmail = actionMode === "gmail";
+  const showCalendar = actionMode === "calendar" || actionMode === "both";
+  const showCall = actionMode === "call" || actionMode === "both" || showExtraCall;
 
   const handleCalendar = async () => {
     setBusy("calendar");
@@ -140,7 +187,7 @@ export function LiveActionButtons({ draft, compact = false, onStatus }: LiveActi
 
   return (
     <div className={surfaceCls}>
-      {isGmail ? (
+      {showGmail ? (
         <div className="space-y-1.5">
           {(draft.email_subject || draft.email_body) && (
             <div
@@ -181,45 +228,58 @@ export function LiveActionButtons({ draft, compact = false, onStatus }: LiveActi
         </div>
       ) : (
         <div className="space-y-1.5">
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => void handleCalendar()}
-            className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition disabled:opacity-50 ${
-              compact
-                ? "bg-sky-500 text-white hover:bg-sky-400"
-                : "border border-sky-600/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
-            }`}
-          >
-            {busy === "calendar" ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <CalendarPlus className="h-3 w-3" />
-            )}
-            Add to Google Calendar ({draft.due_label || "Today"})
-          </button>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Your mobile e.g. 9876543210"
-              className={inputCls}
-            />
+          {showCalendar && (
             <button
               type="button"
               disabled={busy !== null}
-              onClick={() => void handleCallMe()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+              onClick={() => void handleCalendar()}
+              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition disabled:opacity-50 ${
+                compact
+                  ? "bg-sky-500 text-white hover:bg-sky-400"
+                  : "border border-sky-600/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+              }`}
             >
-              {busy === "call" ? (
+              {busy === "calendar" ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
-                <PhoneCall className="h-3 w-3" />
+                <CalendarPlus className="h-3 w-3" />
               )}
-              Call me
+              Add to Google Calendar ({draft.due_label || "Today"})
             </button>
-          </div>
+          )}
+          {showCall && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Your mobile e.g. 9876543210"
+                className={inputCls}
+              />
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void handleCallMe()}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {busy === "call" ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <PhoneCall className="h-3 w-3" />
+                )}
+                Call me
+              </button>
+            </div>
+          )}
+          {!showCall && (
+            <button
+              type="button"
+              onClick={() => setShowExtraCall(true)}
+              className="inline-flex items-center gap-1 text-[10px] font-semibold opacity-70 transition hover:opacity-100"
+            >
+              <PhoneCall className="h-2.5 w-2.5" /> Also ring my phone?
+            </button>
+          )}
         </div>
       )}
 

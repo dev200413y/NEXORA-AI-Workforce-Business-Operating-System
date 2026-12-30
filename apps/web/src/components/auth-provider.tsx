@@ -11,7 +11,11 @@ interface AuthContextValue {
   memberships: WorkspaceMembership[];
   refreshSession: () => Promise<void>;
   demoLogin: (account: "retail" | "creator") => Promise<void>;
-  firebaseLogin: (idToken: string, workspaceName?: string) => Promise<void>;
+  firebaseLogin: (
+    idToken: string,
+    workspaceName?: string,
+    googleGrant?: { email?: string | null; accessToken?: string | null; scopes?: string[] }
+  ) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: {
     email: string;
@@ -89,7 +93,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const firebaseLogin = useCallback(
-    async (idToken: string, workspaceName?: string) => {
+    async (
+      idToken: string,
+      workspaceName?: string,
+      googleGrant?: { email?: string | null; accessToken?: string | null; scopes?: string[] }
+    ) => {
       const session = await apiRequest<AuthSession>("/api/v1/auth/firebase", {
         method: "POST",
         body: JSON.stringify({
@@ -98,6 +106,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }),
       });
       applySession(session);
+      // Persist the Google OAuth access token from the SAME sign-in popup and mark
+      // Gmail / Calendar / Drive & Sheets connected immediately (zero second popup!).
+      if (googleGrant?.accessToken) {
+        try {
+          window.sessionStorage.setItem("nexora_google_token", googleGrant.accessToken);
+        } catch {
+          // Ignore storage errors
+        }
+        try {
+          await apiRequest("/api/v1/integrations/google/firebase-connect", {
+            method: "POST",
+            body: JSON.stringify({
+              email: googleGrant.email || session.user.email,
+              scopes: googleGrant.scopes || [],
+            }),
+          });
+        } catch {
+          // Non-fatal: login still succeeds even if user skipped workspace scopes
+        }
+      }
     },
     [applySession]
   );
@@ -147,6 +175,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore network errors on sign-out.
     } finally {
+      try {
+        window.sessionStorage.removeItem("nexora_google_token");
+      } catch {
+        // Ignore storage errors
+      }
       clearSession();
     }
   }, [clearSession]);
