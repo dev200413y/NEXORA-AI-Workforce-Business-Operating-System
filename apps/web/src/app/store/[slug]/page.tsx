@@ -805,6 +805,7 @@ export default function PublicStorefrontPage() {
               <button
                 type="button"
                 onClick={() => setCartOpen(false)}
+                aria-label="Close order bag"
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-black/5 text-[#111513]"
               >
                 <X className="h-4 w-4" />
@@ -832,6 +833,7 @@ export default function PublicStorefrontPage() {
                       <button
                         type="button"
                         onClick={() => changeQty(line.key, -1)}
+                        aria-label={`Remove one ${line.name}`}
                         className="rounded-full border border-black/15 p-1"
                       >
                         <Minus className="h-3 w-3" />
@@ -840,6 +842,7 @@ export default function PublicStorefrontPage() {
                       <button
                         type="button"
                         onClick={() => changeQty(line.key, 1)}
+                        aria-label={`Add one ${line.name}`}
                         className="rounded-full border border-black/15 p-1"
                       >
                         <Plus className="h-3 w-3" />

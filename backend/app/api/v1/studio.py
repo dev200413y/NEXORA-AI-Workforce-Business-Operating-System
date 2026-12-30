@@ -55,6 +55,51 @@ router = APIRouter(prefix="/studio", tags=["studio"])
 _ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
+def _compute_verified_bill_reply(
+    bill_draft: dict[str, Any], prompt: str, language_code: str
+) -> str:
+    """Compute exact bill arithmetic in Python so LLM never hallucinates totals."""
+    items = bill_draft.get("items") or []
+    subtotal = 0.0
+    parts: list[str] = []
+    for raw in items:
+        if not isinstance(raw, dict):
+            continue
+        desc = sanitize_untrusted_text(str(raw.get("description") or "item")).strip()[:60]
+        try:
+            qty = max(0.0, float(raw.get("quantity") or 0))
+            rate = max(0.0, float(raw.get("unit_price_inr") or 0))
+        except (TypeError, ValueError):
+            continue
+        if qty <= 0:
+            continue
+        subtotal += round(qty * rate, 2)
+        qty_txt = str(int(qty)) if qty == int(qty) else f"{qty:g}"
+        rate_txt = f"{rate:,.0f}" if rate == int(rate) else f"{rate:,.2f}"
+        parts.append(f"{qty_txt} {desc} ₹{rate_txt}")
+    try:
+        tax_rate = max(0.0, float(bill_draft.get("tax_rate_pct") or 0))
+    except (TypeError, ValueError):
+        tax_rate = 0.0
+    tax_inr = round(subtotal * tax_rate / 100.0, 2)
+    grand_total = round(subtotal + tax_inr, 2)
+    customer = sanitize_untrusted_text(str(bill_draft.get("customer_name") or "")).strip()[:60]
+    total_txt = f"{grand_total:,.0f}" if grand_total == int(grand_total) else f"{grand_total:,.2f}"
+    sub_txt = f"{subtotal:,.0f}" if subtotal == int(subtotal) else f"{subtotal:,.2f}"
+    summary_items = " + ".join(parts[:4])
+    if len(parts) > 4:
+        summary_items += f" + {len(parts) - 4} more"
+    is_hi = language_code == "hi-IN" or any(
+        k in prompt.lower() for k in ("banao", "bana do", "rupaye", "ka bill", "बिल", "रुपये")
+    )
+    tax_note = f" (subtotal ₹{sub_txt} + {tax_rate:g}% GST)" if tax_rate > 0 else ""
+    if is_hi:
+        who = f"{customer} ke liye" if customer else "Aapka"
+        return f"{who} bill ready hai — {summary_items}. Exact total ₹{total_txt}{tax_note}."
+    who = f" for {customer}" if customer else ""
+    return f"Bill ready{who} — {summary_items}. Exact total ₹{total_txt}{tax_note}."
+
+
 def _extract_json(text: str) -> dict[str, Any] | None:
     cleaned = text.strip()
     fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
@@ -867,11 +912,14 @@ def _plan_with_sarvam(
             if raw_intent == "bill_draft" and bill_draft and bill_draft.get("items"):
                 resolved_intent = "bill_draft"
                 is_action = False
+                verified_reply = _compute_verified_bill_reply(bill_draft, prompt, language_code)
             elif is_action:
                 resolved_intent = "action"
+                verified_reply = ""
             else:
                 resolved_intent = "chat"
                 bill_draft = None
+                verified_reply = ""
             needs_p = bool(parsed.get("needs_photo", False)) and not has_photo
             return (
                 {
@@ -894,7 +942,8 @@ def _plan_with_sarvam(
                     "email_to": parsed.get("email_to"),
                     "email_subject": parsed.get("email_subject"),
                     "email_body": parsed.get("email_body"),
-                    "spoken_confirmation": str(
+                    "spoken_confirmation": verified_reply
+                    or str(
                         parsed.get("spoken_confirmation")
                         or (f"Saved: {raw_title}" if raw_title else "Ji, boliye.")
                     ),

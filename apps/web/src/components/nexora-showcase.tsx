@@ -581,10 +581,10 @@ export function NexoraShowcase() {
               },
               {
                 icon: FileText,
-                title: "Admin Access (GST & Khata)",
+                title: "GST Billing & Khata",
                 body: "CGST/SGST bills, Party Khata dues, 1-click Bill-to-Stock, and downloadable CA-ready CSV exports.",
                 href: "/vyapar",
-                cta: "Open Admin Access",
+                cta: "Open GST & Khata",
               },
               {
                 icon: Camera,

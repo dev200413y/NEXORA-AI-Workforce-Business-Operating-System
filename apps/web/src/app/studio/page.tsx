@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { LiveActionButtons } from "@/components/live-action-buttons";
+import { StudioBillCard } from "@/components/studio-bill-card";
+import { StudioProductScanCard } from "@/components/studio-product-scan-card";
+import { StudioStoreArtifact } from "@/components/studio-store-artifact";
 import {
   STUDIO_LANGUAGES,
   useLiveAssistant,
@@ -43,7 +46,7 @@ const QUICK_COMMANDS = [
     label: "Build Live Store",
     tag: "glm5.3-flash",
     prompt: "Meri organic kirana store ki website bana do — sage green theme, 30 min delivery",
-    hint: "Auto-opens themed storefront while voice stays live",
+    hint: "Auto-opens themed live shop",
     icon: Store,
     tint: "bg-[#E7F5EE] text-[#1F6A47]",
   },
@@ -51,7 +54,7 @@ const QUICK_COMMANDS = [
     label: "Live Inventory",
     tag: "Overlay + DB",
     prompt: "Inventory dikhao",
-    hint: "Opens Inventory right beneath the glass overlay",
+    hint: "Opens Inventory with voice live",
     icon: Package,
     tint: "bg-[#FFF1EB] text-[#C2411F]",
   },
@@ -59,7 +62,7 @@ const QUICK_COMMANDS = [
     label: "Voice GST Bill",
     tag: "Live Merge",
     prompt: "Ramesh ko 5 biscuit 10 rupaye aur 2 tel 140 rupaye ka bill bana do",
-    hint: "Builds editable GST bill line-by-line as you talk",
+    hint: "Editable GST bill card",
     icon: Receipt,
     tint: "bg-[#E6F4FA] text-[#0E7C90]",
   },
@@ -67,7 +70,7 @@ const QUICK_COMMANDS = [
     label: "Live Web Lookup",
     tag: "Real-Time",
     prompt: "Delhi mein abhi weather kitna hai?",
-    hint: "Fetches live web data & answers aloud",
+    hint: "Live web data spoken aloud",
     icon: CloudSun,
     tint: "bg-[#FEF3DF] text-[#9A5B13]",
   },
@@ -123,15 +126,18 @@ export default function NexoraStudioPage() {
     }
   }, []);
 
+  const lastLoadedWsRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!loading && !user && !autoDemoAttemptedRef.current) {
       autoDemoAttemptedRef.current = true;
-      void demoLogin("retail")
-        .then(() => void loadTasks())
-        .catch(() => {});
+      void demoLogin("retail").catch(() => {});
       return;
     }
-    if (user) void loadTasks();
+    if (user && activeWorkspace?.workspace_id && lastLoadedWsRef.current !== activeWorkspace.workspace_id) {
+      lastLoadedWsRef.current = activeWorkspace.workspace_id;
+      void loadTasks();
+    }
   }, [loading, user, activeWorkspace?.workspace_id, demoLogin, loadTasks]);
 
   const markDone = async (id: string) => {
@@ -163,7 +169,7 @@ export default function NexoraStudioPage() {
   return (
     <div
       className="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#FAF5F0] text-[#1D1614]"
-      style={{ fontFamily: "var(--font-pt-sans), var(--font-devanagari), sans-serif" }}
+      style={{ fontFamily: 'var(--font-devanagari), system-ui, -apple-system, "Segoe UI", sans-serif' }}
     >
       {/* Ambient spatial background */}
       <div
@@ -228,6 +234,8 @@ export default function NexoraStudioPage() {
             <label className="inline-flex items-center gap-1 rounded-full border border-[#E3CFC4] bg-[#FFFBF8] px-2.5 py-1 text-[11px] font-bold text-[#4C3A34]">
               <Globe2 className="h-3 w-3 text-[#D94E2A]" />
               <select
+                id="studio-language-select"
+                name="language"
                 aria-label="Language"
                 value={selectedLang.label}
                 onChange={(e) => {
@@ -441,7 +449,10 @@ export default function NexoraStudioPage() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-0.5 text-[#0E7C90] hover:underline"
                   >
-                    {lastArtifact.sourceLabel || "Source"} <ArrowUpRight className="h-3 w-3" />
+                    {lastArtifact.sourceLabel && lastArtifact.sourceLabel !== lastArtifact.badge
+                      ? lastArtifact.sourceLabel
+                      : "Source"}{" "}
+                    <ArrowUpRight className="h-3 w-3" />
                   </a>
                 )}
                 {lastArtifact.latencyMs ? (
@@ -459,6 +470,17 @@ export default function NexoraStudioPage() {
               <p className="text-sm font-semibold leading-relaxed text-[#141110]">
                 {lastArtifact.replyText}
               </p>
+
+              {lastArtifact.previewUrl && !lastArtifact.productScan && (
+                <div className="overflow-hidden rounded-2xl border border-[#EFE2DA] bg-[#FAF5F0]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={lastArtifact.previewUrl}
+                    alt="Captured frame"
+                    className="max-h-60 w-full object-contain"
+                  />
+                </div>
+              )}
 
               {lastArtifact.detailText && (
                 <div className="whitespace-pre-wrap rounded-2xl border border-[#F0E1D8] bg-[#FAF5F0] p-3.5 text-xs leading-relaxed text-[#3B2E2B]">
@@ -483,6 +505,60 @@ export default function NexoraStudioPage() {
                     {lastArtifact.codeBlock}
                   </pre>
                 </div>
+              )}
+
+              {lastArtifact.storeArtifact && (
+                <div className="rounded-2xl border border-[#E7D8CF] bg-white">
+                  <StudioStoreArtifact
+                    config={lastArtifact.storeArtifact.config}
+                    storefrontPath={lastArtifact.storeArtifact.storefrontPath}
+                  />
+                </div>
+              )}
+
+              {lastArtifact.bill && (
+                <div className="pt-1">
+                  <StudioBillCard
+                    mode={lastArtifact.bill.mode}
+                    data={lastArtifact.bill.data}
+                    onSaved={(invNo, totalInr) => {
+                      replayText(`Saved invoice ${invNo} for ₹${totalInr.toFixed(0)}.`, "en-IN");
+                      void loadTasks();
+                    }}
+                  />
+                </div>
+              )}
+
+              {lastArtifact.productScan && (
+                <div className="pt-1">
+                  <StudioProductScanCard
+                    scan={lastArtifact.productScan}
+                    previewUrl={lastArtifact.previewUrl}
+                    shopSlug={activeWorkspace?.workspace_slug || "kaveri-retail-demo"}
+                    onSaved={(name) => replayText(`Saved ${name} to inventory!`, "en-IN")}
+                  />
+                </div>
+              )}
+
+              {lastArtifact.khataSaved && (
+                <Link
+                  href="/vyapar"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/30 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Ledger saved: {lastArtifact.khataSaved.party_name} · ₹
+                  {lastArtifact.khataSaved.amount_inr} → Admin Access
+                </Link>
+              )}
+
+              {lastArtifact.openAction?.target === "external" && (
+                <a
+                  href={lastArtifact.openAction.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                >
+                  {lastArtifact.openAction.label} <ExternalLink className="h-3.5 w-3.5" />
+                </a>
               )}
 
               {lastArtifact.actionDraft && (
@@ -605,6 +681,7 @@ export default function NexoraStudioPage() {
                 <button
                   type="button"
                   onClick={() => setHistoryDrawerOpen(false)}
+                  aria-label="Close history drawer"
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#57423C]"
                 >
                   <X className="h-4 w-4" />
@@ -705,6 +782,7 @@ export default function NexoraStudioPage() {
               <button
                 type="button"
                 onClick={() => setTasksDrawerOpen(false)}
+                aria-label="Close tasks drawer"
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#57423C]"
               >
                 <X className="h-4 w-4" />
@@ -748,12 +826,21 @@ export default function NexoraStudioPage() {
               )}
             </div>
             <div className="flex items-center justify-between border-t border-[#DEC0B8] bg-white px-4 py-3 text-xs font-bold">
-              <Link href="/approvals" className="text-[#973311] hover:underline">
-                Approvals →
-              </Link>
-              <Link href="/knowledge" className="text-[#0E7C90] hover:underline">
-                Knowledge →
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link href="/approvals" className="text-[#973311] hover:underline">
+                  Approvals →
+                </Link>
+                <Link href="/knowledge" className="text-[#0E7C90] hover:underline">
+                  Knowledge →
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTasksDrawerOpen(false)}
+                className="text-[#6F5A53] hover:text-[#141110]"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

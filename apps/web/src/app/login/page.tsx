@@ -191,14 +191,19 @@ export default function LoginPage() {
             <>
               <div className="grid grid-cols-2 gap-2">
                 <input
+                  id="register-full-name"
+                  name="fullName"
                   type="text"
                   required
+                  autoComplete="name"
                   placeholder="Your name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"
                 />
                 <input
+                  id="register-workspace-name"
+                  name="workspaceName"
                   type="text"
                   placeholder="Shop / Business name"
                   value={workspaceName}
@@ -228,18 +233,24 @@ export default function LoginPage() {
             </>
           )}
           <input
+            id="auth-email"
+            name="email"
             type="email"
             required
+            autoComplete="email"
             placeholder="you@business.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"
           />
           <input
+            id="auth-password"
+            name="password"
             type="password"
             required
-            minLength={8}
-            placeholder="Password (min 8 chars)"
+            minLength={mode === "register" ? 8 : undefined}
+            autoComplete={mode === "register" ? "new-password" : "current-password"}
+            placeholder={mode === "register" ? "Password (min 8 chars)" : "Password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-lg border border-[#DEC0B8] bg-white px-3 py-2 outline-none focus:border-[#973311]"

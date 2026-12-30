@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { LiveActionButtons } from "@/components/live-action-buttons";
+import { StudioBillCard } from "@/components/studio-bill-card";
+import { StudioProductScanCard } from "@/components/studio-product-scan-card";
+import { StudioStoreArtifact } from "@/components/studio-store-artifact";
 import {
   STUDIO_LANGUAGES,
   useLiveAssistant,
@@ -73,6 +76,7 @@ export default function AskNexoraPage() {
     analyzeImageFile,
     uploadKnowledgeDoc,
     clearHistory,
+    replayText,
     clearError,
   } = useLiveAssistant();
 
@@ -349,6 +353,44 @@ export default function AskNexoraPage() {
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D94E2A]" /> Working with
                   Sarvam AI…
                 </div>
+              )}
+              {lastArtifact?.storeArtifact && (
+                <div className="max-w-[92%] rounded-2xl border bg-white sm:max-w-[80%]">
+                  <StudioStoreArtifact
+                    config={lastArtifact.storeArtifact.config}
+                    storefrontPath={lastArtifact.storeArtifact.storefrontPath}
+                  />
+                </div>
+              )}
+              {lastArtifact?.bill && (
+                <div className="max-w-[92%] sm:max-w-[80%]">
+                  <StudioBillCard
+                    mode={lastArtifact.bill.mode}
+                    data={lastArtifact.bill.data}
+                    onSaved={(invNo, totalInr) => {
+                      replayText(`Saved invoice ${invNo} for ₹${totalInr.toFixed(0)}.`, "en-IN");
+                    }}
+                  />
+                </div>
+              )}
+              {lastArtifact?.productScan && (
+                <div className="max-w-[92%] sm:max-w-[80%]">
+                  <StudioProductScanCard
+                    scan={lastArtifact.productScan}
+                    previewUrl={lastArtifact.previewUrl}
+                    shopSlug={activeWorkspace?.workspace_slug || "kaveri-retail-demo"}
+                    onSaved={(name) => replayText(`Saved ${name} to inventory!`, "en-IN")}
+                  />
+                </div>
+              )}
+              {lastArtifact?.khataSaved && (
+                <Link
+                  href="/vyapar"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/30 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Ledger saved: {lastArtifact.khataSaved.party_name} · ₹
+                  {lastArtifact.khataSaved.amount_inr} → Admin Access
+                </Link>
               )}
               {lastArtifact?.actionDraft && (
                 <div className="max-w-[88%] sm:max-w-[78%]">
