@@ -67,14 +67,18 @@ flowchart LR
 
 ## Key Features Shipped
 
-### 1. Pure Voice `/studio` & Unified `/ask`
-- **`/studio` (Zero Chat Box):** Spatial warm terracotta design with glossy 3D `VoiceOrb`, 24-bar waveform, continuous barge-in listening across **11 Indian languages**, zero client-side guest cap, and spotless stage (no auto popup covering the hero!).
+### 1. Pure Voice `/studio`, Unified `/ask` & Minimal Homepage
+- **Minimal Landing `/`:** Ultra-clean top bar featuring only the **NEXORA** logo and a single **`Open Studio →`** CTA, plus GST Billing & Khata highlight card and `icon.jpg` app favicon.
+- **`/studio` (Zero Chat Box):** Spatial warm terracotta design with glossy 3D `VoiceOrb`, 24-bar waveform, continuous barge-in listening across **11 Indian languages**, zero client-side guest cap, crisp **`₹` Rupee rendering** (`Noto Sans Devanagari` stack), and spotless stage (no auto popup covering the hero!).
+- **Inline Interactive Cards (Both `/studio` & `/ask`):** Editable **GST Bill Card** (`StudioBillCard` with deterministic Python math — zero LLM total hallucinations), **Product Packet / Bill Scan Card** (`StudioProductScanCard`), **Live Storefront Preview** (`StudioStoreArtifact`), **Khata Ledger Saved** pill, and captured frame thumbnails render right inside the page.
+- **Smart Action Buttons (`LiveActionButtons`):** Automatically shows **only** `Call me` for phone-call requests (respecting negations like *"calendar pe nahi, call karo"*), **only** `Add to Google Calendar` for meetings/reminders (with an optional *"Also ring my phone?"* toggle), and `Send via Gmail` for email drafts.
+- **Private Saved History (`GET/DELETE /api/v1/studio/history`):** Signed-in users get persistent per-user conversation history (voice, text & video/screen turns stored in `VoiceInteraction`) with a **`History`** slide-over drawer on `/studio` (audio replay + clear), auto-hydrated thread on `/ask`, and reloaded conversational context.
 - **Smart Overlay & `Pop Out` PiP:** Transparent frosted glass overlay appears automatically only when navigating away from `/studio` or `/ask` (`/inventory`, `/store/[slug]`, `/vyapar`). Optional **`Pop Out`** button launches Chrome/Edge Document Picture-in-Picture (`360 × 340` borderless window with **captured image preview**, `Copy` code button, and `Open Calendar ↗` link) while offscreen decoding keeps frame capture uninterrupted.
-- **`/ask` (Chat + Voice Together):** Shares the exact same `useLiveAssistant()` engine — text input, voice turns, camera, screen share, `Photo / Bill`, `Upload Doc`, and copyable code blocks synced live in one thread.
+- **`/ask` (Chat + Voice Together):** Shares the exact same `useLiveAssistant()` engine — text input, voice turns, camera, screen share, `Photo / Bill`, `Upload Doc`, inline action cards, and copyable code blocks synced live in one thread.
 
 ### 2. Real Google Workspace Connectors (`/integrations`) & Auto-Heal Auth
 - **Claude / Cowork-Style Connectors UI:** Brand-color icon tiles, category filters, slide-over drawer, and `+ Add custom connector` modal.
-- **Firebase Google Sign-In (`POST /api/v1/auth/firebase`):** One-click **Connect with Google** requests Gmail (`readonly`, `compose`, `send`), Calendar (`readonly`, `events`), Drive & Sheets scopes **and** auto-heals stale Owner workspace sessions via verified Firebase ID tokens (zero `"Workspace membership not found"` loops).
+- **Single Unified Google Sign-In (`POST /api/v1/auth/firebase`):** One click on **Continue with Google** (on `/login`, `/studio` modal, or Admin gate) authenticates NEXORA **and** requests Gmail (`readonly`, `compose`, `send`), Calendar (`readonly`, `events`), Drive & Sheets scopes in a single popup — immediately showing **Connected** on `/integrations` (zero double login!) and auto-healing stale Owner workspace sessions via verified Firebase ID tokens.
 - **Real REST Endpoints:**
   - `GET  /api/v1/integrations/gmail/inbox` — live inbox messages
   - `POST /api/v1/integrations/gmail/send` — RFC 2822 real send (human-gated for third-party recipients; auto-copy to your own inbox when asked!)
